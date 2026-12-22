@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Dấu Ảnh">
+<meta name="format-detection" content="telephone=no">
+<title>Dấu Ảnh</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="app">
+  <header>
+    <button id="gpsChip" class="chip" type="button"><i id="gpsDot"></i><span id="gpsText">Đang tìm GPS…</span></button>
+    <div id="recBadge" class="chip rec" hidden><i></i><span id="recTime">00:00</span></div>
+    <button id="hdBtn" class="chip hd" type="button">Chụp nét</button>
+    <button id="settingsBtn" class="chip" type="button" aria-label="Tùy chỉnh">Tùy chỉnh</button>
+  </header>
+
+  <section id="stage">
+    <div id="frame">
+      <video id="video" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video>
+      <canvas id="view"></canvas>
+      <canvas id="overlay"></canvas>
+    </div>
+    <div id="loading">Đang mở camera…</div>
+    <div id="errorCard" role="alert" hidden>
+      <h2 id="errTitle"></h2>
+      <p id="errText"></p>
+      <ol id="errSteps"></ol>
+      <div class="row">
+        <button id="errClose" class="btn" type="button">Đóng</button>
+        <button id="errRetry" class="btn primary" type="button">Thử lại</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div id="lensBar"><div id="lenses"></div><select id="allCams" aria-label="Tất cả camera" hidden></select></div>
+    <div id="modes">
+      <button type="button" data-mode="photo" class="on">ẢNH</button>
+      <button type="button" data-mode="video">VIDEO</button>
+    </div>
+    <div id="controls">
+      <button id="galleryBtn" class="round" type="button" aria-label="Ảnh và video đã chụp"><span id="galleryLabel">Thư viện</span></button>
+      <button id="shutter" type="button" aria-label="Chụp" disabled></button>
+      <button id="flipBtn" class="round" type="button" aria-label="Đổi camera trước/sau">
+        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>
+      </button>
+    </div>
+    <small class="osm">Địa chỉ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
+  </footer>
+</main>
+
+<div id="settings" class="sheet" hidden>
+  <div class="panel">
+    <div class="head"><h2>Tùy chỉnh dấu</h2><button id="settingsClose" class="btn" type="button">Xong</button></div>
+    <label class="field">Ghi chú (công trình / địa điểm)
+      <input id="note" type="text" maxlength="80" placeholder="VD: Công trình nhà A, tầng 3" enterkeyhint="done">
+    </label>
+    <label class="sw">Ngày, giờ, thứ<input type="checkbox" data-opt="time"></label>
+    <label class="sw">Địa chỉ<input type="checkbox" data-opt="address"></label>
+    <label class="sw">Tọa độ GPS<input type="checkbox" data-opt="coords"></label>
+    <label class="sw">Logo<input type="checkbox" data-opt="logo"></label>
+    <label class="sw">Chụp xong mở bảng lưu ngay<input type="checkbox" data-opt="autoSave"></label>
+    <label class="sw">Lật gương camera trước<input type="checkbox" data-opt="mirror"></label>
+    <div class="row">
+      <button id="pickLogo" class="btn primary" type="button">Chọn logo từ Thư viện</button>
+      <button id="removeLogo" class="btn" type="button">Xóa logo</button>
+    </div>
+    <p class="hint">Phiên bản 8</p>
+    <p id="camInfo" class="hint"></p>
+    <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
+  </div>
+</div>
+<input id="hdInput" type="file" accept="image/*" capture="environment" hidden>
+<input id="logoInput" type="file" accept="image/*" hidden>
+
+<div id="result" class="sheet full" hidden>
+  <div class="panel">
+    <div id="preview"></div>
+    <div class="nav"><button id="prevBtn" class="btn" type="button">‹ Mới hơn</button><span id="shotPos"></span><button id="nextBtn" class="btn" type="button">Cũ hơn ›</button></div>
+    <p id="resultInfo" class="hint"></p>
+    <button id="shareBtn" class="btn primary big" type="button">Lưu / Chia sẻ</button>
+    <div class="row">
+      <a id="downloadBtn" class="btn" download>Tải xuống</a>
+      <button id="deleteBtn" class="btn" type="button">Xóa</button>
+      <button id="discardBtn" class="btn" type="button">Chụp tiếp</button>
+    </div>
+  </div>
+</div>
+<div id="toast" role="status" hidden></div>
+<script src="app.js"></script>
+</body>
+</html>
