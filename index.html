@@ -18,17 +18,25 @@
 <body>
 <main id="app">
   <header>
-    <button id="gpsChip" class="chip" type="button"><i id="gpsDot"></i><span id="gpsText">Đang tìm GPS…</span></button>
+    <button id="gpsChip" class="chip gps" type="button" title="Bấm để làm mới GPS"><i id="gpsDot"></i><span id="gpsText">Đang tìm GPS…</span></button>
     <div id="recBadge" class="chip rec" hidden><i></i><span id="recTime">00:00</span></div>
-    <button id="hdBtn" class="chip hd" type="button">Chụp nét</button>
-    <button id="settingsBtn" class="chip" type="button" aria-label="Tùy chỉnh">Tùy chỉnh</button>
+    <div class="hdrRight">
+      <button id="gridBtn" class="chip icon" type="button" aria-label="Bật/tắt lưới 3×3" title="Lưới 3×3">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M15 3v18M3 9h18M3 15h18"/></svg>
+      </button>
+      <button id="hdBtn" class="chip hd" type="button">Chụp nét</button>
+      <button id="settingsBtn" class="chip" type="button" aria-label="Tùy chỉnh">Tùy chỉnh</button>
+    </div>
   </header>
 
   <section id="stage">
     <div id="frame">
       <video id="video" playsinline webkit-playsinline muted autoplay disablepictureinpicture></video>
       <canvas id="view"></canvas>
+      <div id="grid" hidden><i></i><i></i><i></i><i></i></div>
       <canvas id="overlay"></canvas>
+      <div id="focusRing" hidden></div>
+      <div id="flash" hidden></div>
     </div>
     <div id="loading">Đang mở camera…</div>
     <div id="errorCard" role="alert" hidden>
@@ -43,7 +51,11 @@
   </section>
 
   <footer>
-    <div id="lensBar"><div id="lenses"></div><select id="allCams" aria-label="Tất cả camera" hidden></select></div>
+    <div id="lensBar">
+      <div id="lenses"></div>
+      <button id="ratioBadge" class="pill" type="button" aria-label="Đổi tỷ lệ khung">4:3</button>
+      <select id="allCams" aria-label="Tất cả camera" hidden></select>
+    </div>
     <div id="modes">
       <button type="button" data-mode="photo" class="on">ẢNH</button>
       <button type="button" data-mode="video">VIDEO</button>
@@ -52,7 +64,7 @@
       <button id="galleryBtn" class="round" type="button" aria-label="Ảnh và video đã chụp"><span id="galleryLabel">Thư viện</span></button>
       <button id="shutter" type="button" aria-label="Chụp" disabled></button>
       <button id="flipBtn" class="round" type="button" aria-label="Đổi camera trước/sau">
-        <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 0 1 14-5.3L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 0 1-14 5.3L4 15"/><path d="M4 20v-5h5"/></svg>
       </button>
     </div>
     <small class="osm">Địa chỉ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
@@ -61,25 +73,156 @@
 
 <div id="settings" class="sheet" hidden>
   <div class="panel">
-    <div class="head"><h2>Tùy chỉnh dấu</h2><button id="settingsClose" class="btn" type="button">Xong</button></div>
-    <label class="field">Ghi chú (công trình / địa điểm)
-      <input id="note" type="text" maxlength="80" placeholder="VD: Công trình nhà A, tầng 3" enterkeyhint="done">
-    </label>
-    <label class="sw">Ngày, giờ, thứ<input type="checkbox" data-opt="time"></label>
-    <label class="sw">Địa chỉ<input type="checkbox" data-opt="address"></label>
-    <label class="sw">Tọa độ GPS<input type="checkbox" data-opt="coords"></label>
-    <label class="sw">Logo<input type="checkbox" data-opt="logo"></label>
-    <label class="sw">Chụp xong mở bảng lưu ngay<input type="checkbox" data-opt="autoSave"></label>
-    <label class="sw">Lật gương camera trước<input type="checkbox" data-opt="mirror"></label>
-    <div class="row">
-      <button id="pickLogo" class="btn primary" type="button">Chọn logo từ Thư viện</button>
-      <button id="removeLogo" class="btn" type="button">Xóa logo</button>
+    <div class="head"><h2>Tùy chỉnh dấu & Camera</h2><button id="settingsClose" class="btn primary" type="button">Xong</button></div>
+
+    <div class="group">
+      <h3>Thời gian</h3>
+      <label class="sw">Hiện ngày, giờ, thứ<input type="checkbox" data-opt="time"></label>
+      <label class="selRow">Kiểu hiển thị dấu
+        <select data-opt="stampStyle">
+          <option value="classic">Chuẩn dọc (Giờ / Ngày)</option>
+          <option value="split">2 cột (Giờ | Thứ & Ngày)</option>
+        </select>
+      </label>
+      <label class="selRow">Định dạng giờ
+        <select data-opt="timeFmt">
+          <option value="24s">24 giờ (18:30:45)</option>
+          <option value="24m">24 giờ (18:30)</option>
+          <option value="12s">12 giờ (06:30:45 CH)</option>
+          <option value="12m">12 giờ (06:30 CH)</option>
+        </select>
+      </label>
+      <label class="selRow">Định dạng ngày
+        <select data-opt="dateFmt">
+          <option value="full">Thứ Hai, 22/12/2026</option>
+          <option value="short">Thứ 2, 22/12/2026</option>
+          <option value="plain">22/12/2026 (không thứ)</option>
+          <option value="iso">2026-12-22</option>
+        </select>
+      </label>
+      <label class="sw">Hiệu chỉnh giờ thủ công<input type="checkbox" data-opt="manualTimeOn"></label>
+      <label id="manualTimeWrap" class="field" hidden>Chọn mốc thời gian hiển thị
+        <input id="manualTime" type="datetime-local" step="1">
+      </label>
     </div>
-    <p class="hint">Phiên bản 8</p>
-    <p id="camInfo" class="hint"></p>
-    <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
+
+    <div class="group">
+      <h3>Vị trí (Địa chỉ nhà, Xã, Tỉnh)</h3>
+      <label class="sw">Hiện địa chỉ<input type="checkbox" data-opt="address"></label>
+      <label class="sw">Địa chỉ nhà (số nhà / đường / thôn)<input type="checkbox" data-opt="addrHouse"></label>
+      <label class="sw">Xã / Phường / Thị trấn<input type="checkbox" data-opt="addrWard"></label>
+      <label class="sw">Tỉnh / Thành phố<input type="checkbox" data-opt="addrProvince"></label>
+      <label class="sw">Tách dòng (nhà dòng 1, xã & tỉnh dòng 2)<input type="checkbox" data-opt="addrMultiline"></label>
+      <label class="sw">Viết tắt đơn vị (TP., P., X., TT.)<input type="checkbox" data-opt="addrShort"></label>
+      <label class="sw">Hiện tọa độ GPS<input type="checkbox" data-opt="coords"></label>
+      <label class="selRow">Kiểu tọa độ
+        <select data-opt="coordFmt">
+          <option value="vn">10.77689°B, 106.70090°Đ</option>
+          <option value="dec">10.77689, 106.70090</option>
+        </select>
+      </label>
+      <label class="field">Tự sửa địa chỉ (để trống để lấy theo GPS)
+        <input id="addrOverride" type="text" maxlength="160" placeholder="VD: Số 12 Đường Lê Lợi, Xã Tân Phú, Tỉnh Đồng Nai" enterkeyhint="done">
+      </label>
+      <div class="row compact">
+        <button id="refreshGpsBtn" class="btn" type="button">Làm mới GPS</button>
+        <button id="clearAddrBtn" class="btn" type="button">Dùng GPS tự động</button>
+      </div>
+      <p id="gpsParsedInfo" class="hint"></p>
+    </div>
+
+    <div class="group">
+      <h3>Hiệu chỉnh giao diện dấu</h3>
+      <label class="field">Ghi chú (công trình / địa điểm)
+        <input id="note" type="text" maxlength="80" placeholder="VD: Công trình nhà A, tầng 3" enterkeyhint="done">
+      </label>
+      <label class="rangeRow"><span>Cỡ chữ dấu</span><b id="stampScaleVal">100%</b>
+        <input id="stampScale" type="range" min="70" max="140" step="5">
+      </label>
+      <label class="selRow">Vị trí dấu
+        <select data-opt="stampPos">
+          <option value="bl">Góc dưới trái</option>
+          <option value="br">Góc dưới phải</option>
+          <option value="tl">Góc trên trái</option>
+          <option value="tr">Góc trên phải</option>
+        </select>
+      </label>
+      <label class="selRow">Nền chữ dấu
+        <select data-opt="stampBg">
+          <option value="soft">Mờ tối nhẹ (dễ đọc)</option>
+          <option value="card">Hộp tối rõ nét</option>
+          <option value="none">Trong suốt (chỉ bóng chữ)</option>
+        </select>
+      </label>
+      <div class="colorRow">
+        <span>Màu nhấn</span>
+        <div id="accentPick" class="swatches">
+          <button type="button" data-color="#ffd60a" style="background:#ffd60a" aria-label="Vàng"></button>
+          <button type="button" data-color="#ffffff" style="background:#ffffff" aria-label="Trắng"></button>
+          <button type="button" data-color="#64d2ff" style="background:#64d2ff" aria-label="Xanh ngọc"></button>
+          <button type="button" data-color="#ff9f0a" style="background:#ff9f0a" aria-label="Cam"></button>
+          <button type="button" data-color="#30d158" style="background:#30d158" aria-label="Xanh lá"></button>
+        </div>
+      </div>
+    </div>
+
+    <div class="group">
+      <h3>Camera & Độ nét</h3>
+      <label class="selRow">Tỷ lệ khung hình
+        <select data-opt="aspect">
+          <option value="4:3">4:3 (giữ đủ góc & nét nhất)</option>
+          <option value="16:9">16:9 (màn rộng)</option>
+          <option value="1:1">1:1 (vuông)</option>
+          <option value="full">Toàn màn hình</option>
+        </select>
+      </label>
+      <label class="selRow">Độ phân giải camera
+        <select data-opt="res">
+          <option value="1080">1080p (ổn định nhất)</option>
+          <option value="1440">2K / 1440p (sắc nét)</option>
+          <option value="2160">4K / 2160p (tối đa máy hỗ trợ)</option>
+        </select>
+      </label>
+      <label class="rangeRow"><span>Tăng độ nét ảnh (Sharpen)</span><b id="sharpnessVal">25%</b>
+        <input id="sharpness" type="range" min="0" max="100" step="5">
+      </label>
+      <label class="selRow">Chất lượng ảnh JPEG
+        <select data-opt="jpegQ">
+          <option value="88">88% (nhẹ)</option>
+          <option value="95">95% (cân bằng - khuyên dùng)</option>
+          <option value="98">98% (nét tối đa)</option>
+        </select>
+      </label>
+      <label class="sw">Lưới căn khung 3×3<input type="checkbox" data-opt="grid"></label>
+      <label class="sw">Lật gương camera trước<input type="checkbox" data-opt="mirror"></label>
+      <label class="sw">Chụp xong mở bảng lưu ngay<input type="checkbox" data-opt="autoSave"></label>
+    </div>
+
+    <div class="group">
+      <h3>Logo</h3>
+      <label class="sw">Hiện logo<input type="checkbox" data-opt="logo"></label>
+      <label class="selRow">Cỡ logo
+        <select data-opt="logoSize">
+          <option value="sm">Nhỏ</option>
+          <option value="md">Vừa</option>
+          <option value="lg">Lớn</option>
+        </select>
+      </label>
+      <div class="row">
+        <button id="pickLogo" class="btn primary" type="button">Chọn logo từ Thư viện</button>
+        <button id="removeLogo" class="btn" type="button">Xóa logo</button>
+      </div>
+    </div>
+
+    <div class="group last">
+      <div class="row compact"><button id="resetBtn" class="btn" type="button">Khôi phục cài đặt mặc định</button></div>
+      <p class="hint">Phiên bản 9</p>
+      <p id="camInfo" class="hint"></p>
+      <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
+    </div>
   </div>
 </div>
+
 <input id="hdInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="logoInput" type="file" accept="image/*" hidden>
 

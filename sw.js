@@ -1,9 +1,13 @@
 // Ưu tiên mạng (để bản cập nhật có hiệu lực ngay), dùng cache khi mất mạng.
-const CACHE = 'dauanh-v8';
+const CACHE = 'dauanh-v9';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.json', 'manifest.webmanifest',
   'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 self.addEventListener('install', e => {
-  e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(
+    caches.open(CACHE)
+      .then(c => Promise.allSettled(SHELL.map(u => c.add(u))))
+      .then(() => self.skipWaiting())
+  );
 });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys()
@@ -11,7 +15,10 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  if (e.request.method !== 'GET') return;
+  let url;
+  try { url = new URL(e.request.url); } catch { return; }
+  if (url.origin !== location.origin) return;
   e.respondWith(fetch(e.request).then(res => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(e.request, copy)); }
     return res;
