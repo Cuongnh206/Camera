@@ -13,14 +13,14 @@ const DEFAULT_OPTS = {
   time: true,
   stampStyle: 'split',
   timeFmt: '24s',
-  dateFmt: 'full',
+  dateFmt: 'longvn',
   manualTimeOn: false,
   address: true,
   addrHouse: true,
   addrWard: true,
   addrProvince: true,
-  addrMultiline: true,
-  addrShort: false,
+  addrMultiline: false,
+  addrShort: true,
   coords: true,
   coordFmt: 'vn',
   logo: true,
@@ -153,29 +153,39 @@ function renderLenses() {
   const teleCams = mine.filter(c => c.kind === 'tele');
   const items = [];
   const z = currentZoom();
-  const add = (text, on, act) => {
-    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: text, className: on ? 'on' : '', disabled: starting || !!recording });
+  const add = (label, on, act) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: on ? 'on' : '', disabled: starting || !!recording });
     b.onclick = () => { if (!on) act(); };
     items.push(b);
   };
-  const hasUltraZoom = !ultra && zoomRange && zoomRange.min < 1;
-  if (ultra) add(facing === 'user' ? 'Rộng' : '0.5×', activeId === ultra.id, () => pickCam(ultra.id));
-  else if (hasUltraZoom) add('0.5×', Math.abs(z - Math.max(0.5, zoomRange.min)) < 0.08, () => setZoomLevel(Math.max(0.5, zoomRange.min)));
-
   const onOtherLens = activeId === ultra?.id || teleCams.some(c => c.id === activeId);
   const on1x = !onOtherLens && Math.abs(z - 1) < 0.08;
-  add('1×', on1x, () => {
+
+  // Top: tele / 2x
+  if (teleCams.length) {
+    teleCams.forEach((c, i) => add(teleCams.length > 1 ? 'T' + (i + 1) : '2', activeId === c.id, () => pickCam(c.id)));
+  } else {
+    const on2x = !onOtherLens && Math.abs(z - 2) < 0.08;
+    add(on2x ? '2x' : '2', on2x, () => setZoomLevel(2));
+  }
+
+  // Middle: 1x
+  add(on1x ? '1x' : '1', on1x, () => {
     if (onOtherLens) {
       if (main) pickCam(main.id);
       else { camId = null; hwZoom = 1; digitalZoom = 1; startCamera(); }
     } else setZoomLevel(1);
   });
 
-  if (teleCams.length) {
-    teleCams.forEach((c, i) => add(teleCams.length > 1 ? 'Tele ' + (i + 1) : 'Tele', activeId === c.id, () => pickCam(c.id)));
-  } else {
-    add('1.5×', !onOtherLens && Math.abs(z - 1.5) < 0.08, () => setZoomLevel(1.5));
-    add('2×', !onOtherLens && Math.abs(z - 2) < 0.08, () => setZoomLevel(2));
+  // Bottom: 0.5 (only if camera supports ultra-wide / hardware zoom < 1)
+  const hasUltraZoom = !ultra && zoomRange && zoomRange.min < 1;
+  if (ultra) {
+    const onU = activeId === ultra.id;
+    add(facing === 'user' ? 'Rộng' : (onU ? '0.5x' : '0.5'), onU, () => pickCam(ultra.id));
+  } else if (hasUltraZoom) {
+    const uVal = Math.max(0.5, zoomRange.min);
+    const onU = Math.abs(z - uVal) < 0.08;
+    add(onU ? '0.5x' : '0.5', onU, () => setZoomLevel(uVal));
   }
 
   $('lenses').replaceChildren(...items);
@@ -297,7 +307,7 @@ async function startCamera(allowAudioFallback = true) {
 /* ---------- Chạm để lấy nét ---------- */
 let focusTimer = null;
 frame.addEventListener('click', async e => {
-  if (!ready || recording) return;
+  if (!ready || recording || e.target.closest('#stageTopLeft, #stageRail')) return;
   const rect = frame.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const px = e.clientX - rect.left, py = e.clientY - rect.top;
@@ -511,6 +521,8 @@ function formatTimeStr(d) {
 function formatDateParts(d) {
   const dmy = `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()}`;
   const iso = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const longVn = `${d.getDate()} Tháng ${d.getMonth() + 1}, ${d.getFullYear()}`;
+  if (opts.dateFmt === 'longvn') return { day: DAYS_FULL[d.getDay()], date: longVn, line: `${longVn} (${DAYS_FULL[d.getDay()]})` };
   if (opts.dateFmt === 'short') return { day: DAYS_SHORT[d.getDay()], date: dmy, line: `${DAYS_SHORT[d.getDay()]}, ${dmy}` };
   if (opts.dateFmt === 'plain') return { day: '', date: dmy, line: dmy };
   if (opts.dateFmt === 'iso') return { day: '', date: iso, line: iso };
@@ -544,8 +556,8 @@ function formatAddrLines(live) {
 }
 function formatCoords() {
   if (!opts.coords || !pos) return '';
-  if (opts.coordFmt === 'dec') return `${pos.lat.toFixed(5)}, ${pos.lon.toFixed(5)}`;
-  return `${Math.abs(pos.lat).toFixed(5)}°${pos.lat >= 0 ? 'B' : 'N'}, ${Math.abs(pos.lon).toFixed(5)}°${pos.lon >= 0 ? 'Đ' : 'T'}`;
+  if (opts.coordFmt === 'dec') return `Tọa độ: ${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}`;
+  return `Tọa độ: ${Math.abs(pos.lat).toFixed(6)}°${pos.lat >= 0 ? 'B' : 'N'}, ${Math.abs(pos.lon).toFixed(6)}°${pos.lon >= 0 ? 'Đ' : 'T'}`;
 }
 
 function stampData(live) {
@@ -626,109 +638,118 @@ function drawStamp(ctx, w, h, data) {
   const sc = Math.max(0.7, Math.min(1.4, (data.scale || 100) / 100));
   const u = baseU * sc;
   const margin = 12 * baseU;
-  const padX = data.bg === 'none' ? 0 : 10 * u;
-  const padY = data.bg === 'none' ? 0 : 7 * u;
-  const barW = 3.2 * u, barGap = 8 * u;
-  const innerMaxW = Math.max(120 * baseU, Math.min(w - margin * 2 - padX * 2 - barW - barGap, 360 * baseU * Math.max(1, sc * 0.9)));
-  const font = (size, weight) => `${weight} ${size * u}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
-
   const isRight = data.pos === 'br' || data.pos === 'tr';
   const isTop = data.pos === 'tl' || data.pos === 'tr';
+  const isSplit = data.style === 'split';
+  const isCard = data.bg === 'card';
+  const isSoft = data.bg === 'soft';
+  const padX = isCard ? 10 * u : 0;
+  const padY = isCard ? 8 * u : 0;
+  const barW = 3 * u, barGap = 8 * u;
+  const railReserve = !isRight && !isTop ? 52 * baseU : 0;
+  const innerMaxW = Math.max(120 * baseU, Math.min(w - margin * 2 - railReserve - padX * 2 - barW - barGap, 340 * baseU * Math.max(1, sc * 0.9)));
+  const font = (size, weight) => `${weight} ${size * u}px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`;
   const accent = data.accent || '#ffd60a';
 
-  // Chuẩn bị khối header thời gian (2 cột hoặc cổ điển)
   let splitHeader = null;
   const rows = [];
-  const addRow = (text, size, weight, color, isTime = false) => {
+  const addRow = (text, size, weight, color, kind = '') => {
     if (!text) return;
     ctx.font = font(size, weight);
-    if (isTime) {
-      rows.push({ t: text, size, weight, color, isTime: true, w: measureTabularTime(ctx, text) });
+    if (kind === 'time') {
+      rows.push({ t: text, size, weight, color, kind, w: measureTabularTime(ctx, text) });
+    } else if (kind === 'coords') {
+      for (const t of wrap(ctx, text, innerMaxW - (isSoft ? 14 * u : 0))) {
+        rows.push({ t, size, weight, color, kind, w: ctx.measureText(t).width });
+      }
     } else {
-      for (const t of wrap(ctx, text, innerMaxW)) rows.push({ t, size, weight, color, isTime: false, w: ctx.measureText(t).width });
+      for (const t of wrap(ctx, text, innerMaxW)) {
+        rows.push({ t, size, weight, color, kind, w: ctx.measureText(t).width });
+      }
     }
   };
 
-  if (data.time && data.style === 'split') {
-    const timeSize = data.timeFmt && data.timeFmt.includes('12') ? 21 : 25;
-    ctx.font = font(timeSize, 700);
+  if (data.time && isSplit) {
+    const timeSize = data.timeFmt === '24m' ? 35 : data.timeFmt === '12m' ? 25 : data.timeFmt === '12s' ? 20 : 27;
+    ctx.font = font(timeSize, 600);
     const tw = measureTabularTime(ctx, data.time);
-    ctx.font = font(11.5, 600);
-    const dayW = data.day ? ctx.measureText(data.day).width : 0;
+    ctx.font = font(11.5, 500);
     const dateW = data.date ? ctx.measureText(data.date).width : 0;
-    const rightW = Math.max(dayW, dateW);
+    const dayW = data.day ? ctx.measureText(data.day).width : 0;
+    const rightW = Math.max(dateW, dayW);
     const gap = 8 * u;
-    const totalW = tw + (rightW ? gap + 2.5 * u + gap + rightW : 0);
+    const totalW = tw + (rightW ? gap + 2.3 * u + gap + rightW : 0);
     if (totalW <= innerMaxW + barW + barGap) {
-      splitHeader = { time: data.time, timeSize, tw, day: data.day, date: data.date, rightW, gap, h: timeSize * 1.15 * u, w: totalW };
+      splitHeader = { time: data.time, timeSize, tw, day: data.day, date: data.date, rightW, gap, h: timeSize * 1.12 * u, w: totalW };
     } else {
-      addRow(data.time, 22, 700, '#fff', true);
+      addRow(data.time, 23, 700, '#fff', 'time');
       addRow(data.dateLine, 12, 600, '#f2f2f7');
     }
   } else {
-    addRow(data.time, 23, 700, '#fff', true);
+    addRow(data.time, 23, 700, '#fff', 'time');
     addRow(data.dateLine, 12, 600, '#f2f2f7');
   }
 
-  addRow(data.note, 13, 700, accent);
+  addRow(data.note, 12.5, 700, accent);
   for (const line of (data.addrLines || [])) addRow(line, 11.5, 500, '#fff');
-  addRow(data.coords, 10.5, 500, 'rgba(255,255,255,.92)');
-  if (data.osm) addRow('© OpenStreetMap', 8, 400, 'rgba(255,255,255,.78)');
+  addRow(data.coords, 10.5, 500, 'rgba(255,255,255,.95)', 'coords');
+  if (data.osm) addRow('© OpenStreetMap', 8, 400, 'rgba(255,255,255,.72)');
 
   const hasContent = !!splitHeader || rows.length > 0;
   if (hasContent) {
-    const headerH = splitHeader ? splitHeader.h + (rows.length ? 5 * u : 0) : 0;
-    const rowsH = rows.reduce((s, r) => s + r.size * 1.32 * u, 0);
+    const coordPadX = isSoft ? 6 * u : 0;
+    const coordPadY = isSoft ? 4 * u : 0;
+    const rowH = r => r.size * 1.34 * u + (r.kind === 'coords' && isSoft ? coordPadY * 2 + 5 * u : 0);
+    const headerH = splitHeader ? splitHeader.h + (rows.length ? 4 * u : 0) : 0;
+    const rowsH = rows.reduce((s, r) => s + rowH(r), 0);
     const contentH = headerH + rowsH;
-    const maxRowW = rows.reduce((m, r) => Math.max(m, r.w), 0);
-    const useLeftBar = data.style !== 'split' || !splitHeader;
+    const maxRowW = rows.reduce((m, r) => Math.max(m, r.w + (r.kind === 'coords' && isSoft ? coordPadX * 2 : 0)), 0);
+    const useLeftBar = !isSplit || !splitHeader;
     const blockTextW = Math.max(splitHeader ? splitHeader.w : 0, maxRowW + (useLeftBar ? barW + barGap : 0));
-    const boxW = Math.min(w - margin * 2, blockTextW + padX * 2);
+    const boxW = Math.min(w - margin * 2 - railReserve, blockTextW + padX * 2);
     const boxH = contentH + padY * 2;
     const boxX = isRight ? w - margin - boxW : margin;
     const boxY = isTop ? margin : h - margin - boxH;
 
     ctx.save();
-    if (data.bg === 'soft' || data.bg === 'card') {
-      roundRect(ctx, boxX, boxY, boxW, boxH, 9 * u);
-      ctx.fillStyle = data.bg === 'card' ? 'rgba(0,0,0,.62)' : 'rgba(0,0,0,.38)';
+    if (isCard) {
+      roundRect(ctx, boxX, boxY, boxW, boxH, 10 * u);
+      ctx.fillStyle = 'rgba(0,0,0,.62)';
       ctx.fill();
-      if (data.bg === 'card') {
-        ctx.strokeStyle = 'rgba(255,255,255,.16)';
-        ctx.lineWidth = Math.max(1, 0.8 * u);
-        ctx.stroke();
-      }
+      ctx.strokeStyle = 'rgba(255,255,255,.16)';
+      ctx.lineWidth = Math.max(1, 0.8 * u);
+      ctx.stroke();
     }
 
     ctx.textBaseline = 'top';
-    ctx.shadowColor = data.bg === 'none' ? 'rgba(0,0,0,.9)' : 'rgba(0,0,0,.55)';
-    ctx.shadowBlur = (data.bg === 'none' ? 5 : 2.5) * u;
-    ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0.8 * u;
+    ctx.shadowColor = isCard ? 'rgba(0,0,0,.45)' : 'rgba(0,0,0,.82)';
+    ctx.shadowBlur = (isCard ? 2 : 4.5) * u;
+    ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 1 * u;
 
     let y = boxY + padY;
     const textX = isRight ? boxX + boxW - padX : boxX + padX;
     if (splitHeader) {
       const startX = isRight ? textX - splitHeader.w : textX;
-      ctx.font = font(splitHeader.timeSize, 700);
+      ctx.font = font(splitHeader.timeSize, 600);
       ctx.fillStyle = '#fff';
-      drawTabularTime(ctx, splitHeader.time, startX, y + 1 * u, false);
+      drawTabularTime(ctx, splitHeader.time, startX, y, false);
       if (splitHeader.rightW) {
         const divX = startX + splitHeader.tw + splitHeader.gap;
+        const barH = Math.max(24 * u, splitHeader.h - 8 * u);
+        const barY = y + (splitHeader.h - barH) / 2 - 1 * u;
         ctx.fillStyle = accent;
-        ctx.fillRect(divX, y + 3 * u, 2.6 * u, splitHeader.h - 6 * u);
-        const rx = divX + 2.6 * u + splitHeader.gap;
+        ctx.fillRect(divX, barY, 2.3 * u, barH);
+        const rx = divX + 2.3 * u + splitHeader.gap;
         ctx.textAlign = 'left';
+        ctx.font = font(11.5, 500);
+        ctx.fillStyle = '#fff';
         if (splitHeader.day) {
-          ctx.font = font(11.5, 600);
-          ctx.fillStyle = '#f2f2f7';
-          ctx.fillText(splitHeader.day, rx, y + 1.5 * u);
-          ctx.font = font(11.5, 600);
-          ctx.fillStyle = '#f2f2f7';
-          ctx.fillText(splitHeader.date, rx, y + 15.5 * u);
+          const stackH = 11.5 * 1.45 * u + 11.5 * u;
+          const sy = y + Math.max(0, (splitHeader.h - stackH) / 2) - 1 * u;
+          ctx.fillText(splitHeader.date, rx, sy);
+          ctx.fillText(splitHeader.day, rx, sy + 11.5 * 1.45 * u);
         } else {
-          ctx.font = font(12, 600);
-          ctx.fillStyle = '#f2f2f7';
-          ctx.fillText(splitHeader.date, rx, y + (splitHeader.h - 12 * u) / 2);
+          ctx.fillText(splitHeader.date, rx, y + (splitHeader.h - 11.5 * u) / 2);
         }
       }
       y += headerH;
@@ -743,13 +764,31 @@ function drawStamp(ctx, w, h, data) {
     const rowX = useLeftBar
       ? (isRight ? boxX + boxW - padX - barW - barGap : boxX + padX + barW + barGap)
       : textX;
-    ctx.textAlign = isRight ? 'right' : 'left';
     for (const r of rows) {
+      const rh = rowH(r);
       ctx.font = font(r.size, r.weight);
-      ctx.fillStyle = r.color;
-      if (r.isTime) drawTabularTime(ctx, r.t, rowX, y + r.size * 0.1 * u, isRight);
-      else ctx.fillText(r.t, rowX, y + r.size * 0.12 * u, innerMaxW);
-      y += r.size * 1.32 * u;
+      if (r.kind === 'coords' && isSoft) {
+        const pillW = Math.min(boxW - padX * 2, r.w + coordPadX * 2);
+        const pillH = r.size * 1.25 * u + coordPadY * 2;
+        const pillX = isRight ? rowX - pillW : rowX;
+        const pillY = y + 1.5 * u;
+        ctx.save();
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        roundRect(ctx, pillX, pillY, pillW, pillH, 6 * u);
+        ctx.fillStyle = 'rgba(0,0,0,.44)';
+        ctx.fill();
+        ctx.restore();
+        ctx.textAlign = isRight ? 'right' : 'left';
+        ctx.fillStyle = r.color;
+        ctx.fillText(r.t, isRight ? pillX + pillW - coordPadX : pillX + coordPadX, pillY + coordPadY + r.size * 0.08 * u, innerMaxW);
+      } else {
+        ctx.textAlign = isRight ? 'right' : 'left';
+        ctx.fillStyle = r.color;
+        if (r.kind === 'time') drawTabularTime(ctx, r.t, rowX, y + r.size * 0.1 * u, isRight);
+        else ctx.fillText(r.t, rowX, y + r.size * 0.12 * u, innerMaxW);
+      }
+      y += rh;
     }
     ctx.restore();
   }
@@ -1023,7 +1062,8 @@ function startRecording() {
     };
     r.start();
     recording = rec;
-    $('recBadge').hidden = false; $('settingsBtn').hidden = true; $('hdBtn').hidden = true; $('gridBtn').hidden = true;
+    $('recBadge').hidden = false; $('gpsChip').hidden = true; $('settingsBtn').hidden = true; $('hdBtn').disabled = true; $('gridBtn').hidden = true;
+    $('stageTopLeft').hidden = true; $('stageRail').hidden = true;
     navigator.wakeLock?.request('screen').then(l => { if (recording) wakeLock = l; else l.release(); }).catch(() => {});
   } catch (err) {
     finishRecording(rec);
@@ -1036,7 +1076,8 @@ function finishRecording(rec) {
   rec.done = true;
   cancelAnimationFrame(rec.raf); rec.track?.stop(); rec.canvas.remove();
   if (recording === rec) recording = null;
-  $('recBadge').hidden = true; $('settingsBtn').hidden = false; $('hdBtn').hidden = false; $('gridBtn').hidden = false;
+  $('recBadge').hidden = true; $('gpsChip').hidden = false; $('settingsBtn').hidden = false; $('hdBtn').disabled = false; $('gridBtn').hidden = false;
+  $('stageTopLeft').hidden = false; $('stageRail').hidden = false;
   wakeLock?.release().catch(() => {}); wakeLock = null;
   updateShutter();
 }
@@ -1070,14 +1111,20 @@ async function dbRun(mode, run) {
     } catch { ok(false); }
   });
 }
+const GALLERY_ICON_HTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.5" r="1.5"/><path d="M20.5 15.5l-4.5-4.5-7 7"/></svg>';
 function updateThumb() {
   if (thumbUrl) URL.revokeObjectURL(thumbUrl);
   thumbUrl = '';
-  const btn = $('galleryBtn'), first = shots[0];
+  const box = $('galleryThumb'), first = shots[0];
+  if (!box) return;
   if (first && first.file.type.startsWith('image')) {
     thumbUrl = URL.createObjectURL(first.file);
-    btn.replaceChildren(Object.assign(new Image(), { src: thumbUrl, alt: '' }));
-  } else btn.textContent = first ? 'Video' : 'Thư viện';
+    box.replaceChildren(Object.assign(new Image(), { src: thumbUrl, alt: '' }));
+  } else if (first) {
+    box.textContent = 'Video';
+  } else {
+    box.innerHTML = GALLERY_ICON_HTML;
+  }
 }
 async function addShot(file) {
   lastShotId = Math.max(Date.now(), lastShotId + 1);
@@ -1275,6 +1322,16 @@ $('resetBtn').onclick = () => {
 };
 
 $('settingsBtn').onclick = () => { updateGpsParsedInfo(); updateCamInfo(); $('settings').hidden = false; };
+$('noteQuickBtn').onclick = () => {
+  if (recording) return;
+  updateGpsParsedInfo(); updateCamInfo();
+  $('settings').hidden = false;
+  requestAnimationFrame(() => {
+    const el = $('note');
+    if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
+  });
+};
+$('gpsQuickBtn').onclick = forceRefreshGps;
 $('settingsClose').onclick = () => { $('note').blur(); $('addrOverride').blur(); $('settings').hidden = true; window.scrollTo(0, 0); };
 $('gpsChip').onclick = forceRefreshGps;
 $('flipBtn').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; camId = null; hwZoom = 1; digitalZoom = 1; startCamera(); };
