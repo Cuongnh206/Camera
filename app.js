@@ -42,13 +42,16 @@ const DEFAULT_OPTS = {
   saturation: 100,
   warmth: 0,
   autoColor: true,
-  stampMode: 'device',
-  deviceName: '',
-  deviceBrand: 'DAU ANH',
-  deviceSpec: ''
+  stampMode: 'stamp'
 };
 
 const opts = Object.assign({}, DEFAULT_OPTS, store.get('opts', {}));
+let optionsMigrated = false;
+// Older versions stored device mode as the implicit default; migrate that implicit state to stamp mode once.
+if (!store.get('stampModeChosen', false)) { opts.stampMode = 'stamp'; optionsMigrated = true; }
+// Device name/brand/camera details are detected from the browser now, not copied from old manual fields.
+['deviceName', 'deviceBrand', 'deviceSpec'].forEach(k => { if (k in opts) { delete opts[k]; optionsMigrated = true; } });
+if (optionsMigrated) store.set('opts', opts);
 let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
 let houseOverride = String(store.get('houseOverride', '') || '');
@@ -65,11 +68,18 @@ let autoSampleCanvas = null;
 
 /* ---------- Thông báo lỗi ---------- */
 let retryAction = null, errorKind = '';
+function permissionHelpMarkup(kind) {
+  const camera = '<a href="https://support.apple.com/guide/iphone/control-access-to-hardware-features-iph168c4bbd5/ios" target="_blank" rel="noopener">Apple · Camera/Micrô</a><a href="https://support.google.com/chrome/answer/114662?hl=vi&amp;co=GENIE.Platform%3DAndroid" target="_blank" rel="noopener">Chrome Android · quyền trang web</a><a href="https://support.google.com/chrome/answer/114662?hl=vi&amp;co=GENIE.Platform%3DiOS" target="_blank" rel="noopener">Chrome iPhone/iPad · quyền trang web</a>';
+  const location = '<a href="https://support.apple.com/en-us/102647" target="_blank" rel="noopener">Apple · Dịch vụ định vị</a><a href="https://support.google.com/chrome/answer/142065?hl=vi&amp;co=GENIE.Platform%3DAndroid" target="_blank" rel="noopener">Chrome Android · vị trí</a><a href="https://support.google.com/chrome/answer/142065?hl=vi&amp;co=GENIE.Platform%3DiOS" target="_blank" rel="noopener">Chrome iPhone/iPad · vị trí</a>';
+  return kind === 'gps' ? location : camera;
+}
 function showError(kind, title, text, steps, retry) {
   errorKind = kind; retryAction = retry;
   $('errTitle').textContent = title;
   $('errText').textContent = text;
   $('errSteps').replaceChildren(...steps.map(s => Object.assign(document.createElement('li'), { textContent: s })));
+  const links = $('errPermissionLinks');
+  if (links) { links.innerHTML = permissionHelpMarkup(kind); links.hidden = false; }
   $('errorCard').hidden = false;
   $('loading').hidden = true;
   if ($('guide') && !$('guide').hidden) $('guide').hidden = true; // không che thẻ báo lỗi
@@ -79,6 +89,7 @@ $('errClose').onclick = () => {
   const wasCam = errorKind === 'cam'; hideError();
   if (wasCam && gpsBlocked) gpsDenied();
   else maybeAutoGuide();
+  if ($('errorCard').hidden) announceUpdateOnce();
 };
 $('errRetry').onclick = () => { const r = retryAction; hideError(); r && r(); };
 
@@ -173,6 +184,7 @@ async function setZoomLevel(z, { quiet = false } = {}) {
   digitalZoom = Math.max(1, dig);
   renderLenses();
   updateCamInfo();
+  updateDeviceHint();
 }
 function currentZoom() {
   return hwZoom * digitalZoom;
@@ -360,7 +372,9 @@ async function startCamera(allowAudioFallback = true) {
     layout(); updateShutter();
     autoAdj.ready = false;
     updateAutoColor(false);
+    updateDeviceHint();
     maybeAutoGuide();
+    announceUpdateOnce();
   } catch (err) {
     if (token !== camToken) return;
     if (camId && err.name !== 'NotAllowedError') { camId = null; return startCamera(allowAudioFallback); }
@@ -492,21 +506,38 @@ function setPreciseBusy(busy) {
   b.disabled = busy;
   b.textContent = busy ? 'Đang lấy vị trí chính xác…' : 'Lấy vị trí chính xác';
 }
+const GPS_TRUSTED_ACCURACY_M = 100;
+function gpsAccuracyOk(fix = pos) { return !!fix && Number.isFinite(fix.acc) && fix.acc <= GPS_TRUSTED_ACCURACY_M; }
+function gpsAccuracyLabel(fix = pos) { return fix ? `±${Math.round(fix.acc)}m` : ''; }
 function applyGpsFix(fix) {
   pos = fix;
   gpsBlocked = false; hideError('gps');
-  setGps('GPS ±' + Math.round(pos.acc) + 'm', 'ok');
-  reverseGeocode();
+  if (gpsAccuracyOk(fix)) {
+    setGps('GPS ' + gpsAccuracyLabel(fix), 'ok');
+    reverseGeocode();
+  } else {
+    addrObj = null; addressAt = null; geoFailed = false;
+    setGps('GPS yếu ' + gpsAccuracyLabel(fix), 'bad');
+    updateGpsParsedInfo(); lastKey = '';
+  }
 }
 function finishPrecise() {
   if (!preciseTask) return;
   const task = preciseTask; preciseTask = null; clearPreciseTimers(task); setPreciseBusy(false);
   if (task.best) {
     pos = task.best; gpsBlocked = false; hideError('gps');
-    setGps('GPS chính xác ±' + Math.round(pos.acc) + 'm', 'ok');
-    geoNext = 0; geoFailed = false; addressAt = null;
-    reverseGeocode(true);
-    toast(`Đã lấy vị trí chính xác ±${Math.round(pos.acc)}m`);
+    geoNext = 0; geoFailed = false;
+    if (gpsAccuracyOk(pos)) {
+      setGps('GPS chính xác ' + gpsAccuracyLabel(pos), 'ok');
+      addressAt = null;
+      reverseGeocode(true);
+      toast(`Đã lấy vị trí chính xác ${gpsAccuracyLabel(pos)}`);
+    } else {
+      addrObj = null; addressAt = null;
+      setGps('GPS yếu ' + gpsAccuracyLabel(pos), 'bad');
+      toast(`GPS còn sai số ${gpsAccuracyLabel(pos)}; đã ẩn địa chỉ để tránh ghi sai.`);
+    }
+    lastKey = '';
   } else {
     setGps(pos ? ('GPS ±' + Math.round(pos.acc) + 'm') : 'Chưa có tín hiệu GPS', pos ? 'ok' : 'bad');
     toast('Chưa lấy được vị trí chính xác. Hãy thử lại ở nơi thoáng hơn.');
@@ -538,7 +569,8 @@ function startGps(fresh = false) {
       const task = preciseTask;
       task.samples++;
       if (!task.best || fix.acc < task.best.acc) task.best = fix;
-      setGps('Định vị chính xác… ±' + Math.round(task.best.acc) + 'm', 'ok');
+      const good = gpsAccuracyOk(task.best);
+      setGps((good ? 'Định vị chính xác… ' : 'GPS yếu · đang thử… ') + gpsAccuracyLabel(task.best), good ? 'ok' : 'bad');
       // Chốt khi đã đủ tốt; nếu chưa tới 5m thì chờ thêm 1.8s xem có mẫu tốt hơn.
       if (task.best.acc <= 5 || (task.best.acc <= 20 && task.samples >= 2) || task.samples >= 6) { finishPrecise(); return; }
       if (task.best.acc <= 15 && !task.settle) task.settle = setTimeout(finishPrecise, 1800);
@@ -636,9 +668,12 @@ function fmtUnit(s, shorten) {
 function updateGpsParsedInfo() {
   const el = $('gpsParsedInfo');
   if (!el) return;
-  const acc = pos ? ` (GPS ±${Math.round(pos.acc)}m${preciseTask ? ', đang lấy chính xác…' : ''})` : '';
+  const acc = pos ? ` (GPS ${gpsAccuracyLabel(pos)}${preciseTask ? ', đang lấy chính xác…' : ''})` : '';
   if (addrOverride.trim()) {
-    el.textContent = 'Đang dùng địa chỉ tự nhập: ' + addrOverride.trim() + acc;
+    el.textContent = 'Đang dùng địa chỉ tự nhập — cần tự kiểm tra: ' + addrOverride.trim() + acc;
+  } else if (pos && !gpsAccuracyOk(pos)) {
+    const custom = houseOverride.trim() ? `Số nhà / đường tự nhập: ${houseOverride.trim()} · ` : '';
+    el.textContent = custom + `Sai số GPS ${gpsAccuracyLabel(pos)} vượt ngưỡng ${GPS_TRUSTED_ACCURACY_M}m; đã ẩn địa chỉ tự động. Hãy ra nơi thoáng, lấy GPS lại hoặc tự nhập và kiểm tra địa chỉ.`;
   } else if (addrObj) {
     const parts = [];
     if (houseOverride.trim()) parts.push('Nhà (tự nhập): ' + houseOverride.trim());
@@ -657,6 +692,11 @@ function updateGpsParsedInfo() {
 // Chính sách Nominatim: tối đa 1 yêu cầu/giây, có cache, không gọi định kỳ.
 async function reverseGeocode(force = false) {
   if (!pos || !opts.address || geoBusy) return;
+  if (!gpsAccuracyOk(pos)) {
+    addrObj = null; addressAt = null;
+    updateGpsParsedInfo(); lastKey = '';
+    return;
+  }
   if (!force && addressAt && distance(addressAt, pos) < 40) return;
   const here = { lat: pos.lat, lon: pos.lon };
   const key = here.lat.toFixed(4) + ',' + here.lon.toFixed(4);
@@ -680,6 +720,8 @@ async function reverseGeocode(force = false) {
     const res = await fetch(url, { signal: ctl.signal }); clearTimeout(timer);
     if (!res.ok) throw new Error('HTTP ' + res.status);
     const parsed = parseAddress(await res.json());
+    // Ignore reverse-geocode results for an old or inaccurate GPS sample.
+    if (!pos || !gpsAccuracyOk(pos) || distance({lat: here.lat, lon: here.lon}, pos) > GPS_TRUSTED_ACCURACY_M) return;
     if (parsed.house || parsed.ward || parsed.province || parsed.raw) {
       addrObj = parsed; addressAt = here; geoFailed = false;
       geoCache[key] = parsed;
@@ -738,9 +780,12 @@ function formatAddrLines(live) {
   if (!opts.address) return { lines: [], osm: false };
   const manual = addrOverride.trim();
   if (manual) {
-    return { lines: manual.split(/\n+/).map(s => s.trim()).filter(Boolean), osm: false };
+    return { lines: manual.split(/\n+/).map(s => s.trim()).filter(Boolean), osm: false, manual: true };
   }
   const customHouse = houseOverride.trim();
+  if (pos && !gpsAccuracyOk(pos)) {
+    return { lines: [], osm: false, manual: !!customHouse };
+  }
   const fresh = pos && addrObj && addressAt && distance(addressAt, pos) < 150;
   if (!fresh) {
     if (customHouse && opts.addrHouse) return { lines: [fmtUnit(customHouse, opts.addrShort)], osm: false };
@@ -768,54 +813,68 @@ function formatAddrLines(live) {
 }
 function formatCoords() {
   if (!opts.coords || !pos) return '';
-  if (opts.coordFmt === 'dec') return `Tọa độ: ${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}`;
-  return `Tọa độ: ${Math.abs(pos.lat).toFixed(6)}°${pos.lat >= 0 ? 'B' : 'N'}, ${Math.abs(pos.lon).toFixed(6)}°${pos.lon >= 0 ? 'Đ' : 'T'}`;
+  const coords = opts.coordFmt === 'dec'
+    ? `${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}`
+    : `${Math.abs(pos.lat).toFixed(6)}°${pos.lat >= 0 ? 'B' : 'N'}, ${Math.abs(pos.lon).toFixed(6)}°${pos.lon >= 0 ? 'Đ' : 'T'}`;
+  return `Tọa độ: ${coords} (sai số GPS ${gpsAccuracyLabel(pos)})`;
 }
 
 /* ---------- Thiết bị, thông số máy ảnh & thanh thiết bị/thời gian ---------- */
 function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
 function numOpt(v, d) { const n = Number(v); return Number.isFinite(n) ? n : d; }
 function autoDeviceName() {
+  if (resolvedDeviceModel) return resolvedDeviceModel;
   const ua = navigator.userAgent || '';
   const m = ua.match(/Android\s+[\d.]+;\s*([^;)]+?)(?:\s+Build\/|\))/i);
   if (m && m[1]) return m[1].replace(/\s+Build.*/i, '').trim();
   if (/iPhone/i.test(ua)) return 'iPhone';
-  if (/iPad/i.test(ua)) return 'iPad';
+  if (/iPad/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1)) return 'iPad';
   if (/Macintosh/i.test(ua)) return 'MacBook';
   if (/Windows/i.test(ua)) return 'Windows PC';
   if (/Linux/i.test(ua)) return 'Linux';
   return 'Thiết bị';
 }
-function detectDeviceName() {
-  const custom = String(opts.deviceName || '').trim();
-  return custom || autoDeviceName();
+let resolvedDeviceModel = '';
+function detectDeviceName() { return autoDeviceName(); }
+function detectDeviceBrand() {
+  const name = detectDeviceName();
+  if (/^(iPhone|iPad|MacBook)/i.test(name)) return 'APPLE';
+  if (/^Pixel\b/i.test(name)) return 'GOOGLE';
+  if (/^SM[-_]/i.test(name)) return 'SAMSUNG';
+  if (/Windows|Linux|Thiết bị/i.test(name)) return 'DEVICE';
+  return (name.split(/[\s_-]+/)[0] || 'CAMERA').toUpperCase().slice(0, 20);
 }
 function updateDeviceHint() {
   const h = $('deviceDetectedHint');
-  if (!h) return;
-  const custom = String(opts.deviceName || '').trim();
-  h.textContent = custom
-    ? `Tên đang hiển thị: ${custom} (bạn tự nhập)`
-    : `Máy đang dùng: ${autoDeviceName()} (tự động lấy tên máy của bạn)`;
+  if (h) h.textContent = `Tự nhận diện: ${detectDeviceName()} · hãng: ${detectDeviceBrand()}`;
+  const c = $('deviceCameraHint');
+  if (c) c.textContent = 'Camera hiện tại: ' + cameraSpecText();
 }
-const ISO_VALUES = [50, 100, 160, 200, 320, 400, 640, 800, 1250, 1600, 3200, 6400];
-function autoIso() {
-  const luma = clampNum(numOpt(autoAdj.luma, 0.5), 0.02, 0.95);
-  const want = 100 * Math.pow(2, Math.max(0, Math.min(6, (0.5 - luma) * 5)));
-  return ISO_VALUES.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a, 100);
-}
-function activeLensKind() {
-  const c = cams.find(x => x.id === activeId);
-  return c ? c.kind : 'wide';
+async function refineDeviceModel() {
+  const uaData = navigator.userAgentData;
+  if (!uaData || typeof uaData.getHighEntropyValues !== 'function') { updateDeviceHint(); return; }
+  try {
+    const info = await uaData.getHighEntropyValues(['model']);
+    const model = String(info.model || '').trim();
+    if (model && model !== resolvedDeviceModel) {
+      resolvedDeviceModel = model;
+      updateDeviceHint(); lastKey = ''; renderPreview();
+    }
+  } catch { updateDeviceHint(); }
 }
 function cameraSpecText() {
-  const custom = String(opts.deviceSpec || '').trim();
-  if (custom) return custom;
-  const kind = activeLensKind();
-  const focal = Math.max(8, Math.round(24 * effectiveZoom()));
-  const aperture = kind === 'ultra' ? '2.2' : kind === 'tele' ? '2.8' : '1.8';
-  const shutter = mode === 'video' ? '1/50s' : '1/100s';
-  return `${focal}mm f/${aperture} ${shutter} ISO${autoIso()}`;
+  const track = stream && stream.getVideoTracks()[0];
+  let settings = {};
+  try { settings = track?.getSettings?.() || {}; } catch {}
+  const width = Number(settings.width) || video.videoWidth || 0;
+  const height = Number(settings.height) || video.videoHeight || 0;
+  const fps = Number(settings.frameRate) || 0;
+  const side = (settings.facingMode || facing) === 'user' ? 'CAM TRƯỚC' : 'CAM SAU';
+  const parts = [side];
+  if (width > 0 && height > 0) parts.push(`${Math.round(width)}×${Math.round(height)}`);
+  if (fps > 0) parts.push(`${Math.round(fps)} FPS`);
+  parts.push(`ZOOM ${effectiveZoom().toFixed(1)}×`);
+  return parts.join(' · ');
 }
 
 /* ---------- Ánh sáng & màu sắc (thủ công + tự động) ---------- */
@@ -1052,6 +1111,11 @@ function stampData(live) {
     note: note.trim(),
     addrLines: addr.lines,
     osm: addr.osm,
+    sourceMarks: opts.stampMode === 'stamp' ? [
+      (opts.manualTimeOn && manualTime ? 'GIỜ / NGÀY NHẬP TAY' : ''),
+      ((addrOverride.trim() || houseOverride.trim()) ? 'ĐỊA CHỈ CÓ PHẦN NHẬP TAY' : ''),
+      (pos && !gpsAccuracyOk(pos) ? `GPS YẾU ${gpsAccuracyLabel(pos)} · ĐỊA CHỈ TỰ ĐỘNG ĐÃ ẨN` : '')
+    ].filter(Boolean) : [],
     coords: formatCoords(),
     style: opts.stampStyle,
     pos: opts.stampPos,
@@ -1062,7 +1126,7 @@ function stampData(live) {
     logo: opts.logo && logoImg ? logoVersion : 0,
     bar: opts.stampMode === 'device' ? {
       name: detectDeviceName(),
-      brand: String(opts.deviceBrand || ''),
+      brand: detectDeviceBrand(),
       spec: cameraSpecText(),
       time: formatTimeStr(d),
       date: dp.date
@@ -1177,6 +1241,7 @@ function drawStamp(ctx, w, h, data) {
   }
 
   addRow(data.note, 12.5, 700, accent);
+  for (const mark of (data.sourceMarks || [])) addRow(mark, 9.5, 700, '#ffd60a');
   for (const line of (data.addrLines || [])) addRow(line, 11.5, 500, '#fff');
   addRow(data.coords, 10.5, 500, 'rgba(255,255,255,.95)', 'coords');
   if (data.osm) addRow('© OpenStreetMap', 8, 400, 'rgba(255,255,255,.72)');
@@ -1551,6 +1616,35 @@ function pickMime() {
   return ['video/webm;codecs=vp8,opus', 'video/webm'].find(ok) ?? null;
 }
 let wakeLock = null;
+function applyVideoColorFallback(ctx, rect) {
+  if (!rect) return false;
+  const p = colorParams();
+  if (Math.abs(p.bri - 1) < 0.003 && Math.abs(p.con - 1) < 0.003 && Math.abs(p.sat - 1) < 0.003) return true;
+  const x = Math.max(0, Math.floor(rect.x)), y = Math.max(0, Math.floor(rect.y));
+  const right = Math.min(ctx.canvas.width, Math.ceil(rect.x + rect.w));
+  const bottom = Math.min(ctx.canvas.height, Math.ceil(rect.y + rect.h));
+  const w = right - x, h = bottom - y;
+  if (w < 1 || h < 1) return false;
+  try {
+    const image = ctx.getImageData(x, y, w, h), px = image.data;
+    const bri = p.bri, con = p.con, sat = p.sat;
+    const cr = (1 - sat) * 0.299, cg = (1 - sat) * 0.587, cb = (1 - sat) * 0.114;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i] * bri, g = px[i + 1] * bri, b = px[i + 2] * bri;
+      const yv = (cr * r + cg * g + cb * b);
+      px[i] = (yv + sat * r - 128) * con + 128;
+      px[i + 1] = (yv + sat * g - 128) * con + 128;
+      px[i + 2] = (yv + sat * b - 128) * con + 128;
+    }
+    ctx.putImageData(image, x, y);
+    return true;
+  } catch { return false; }
+}
+function needsVideoColorFallback(ctx) {
+  const ua = navigator.userAgent || '';
+  const iosWebKit = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  return !('filter' in ctx) || iosWebKit;
+}
 function startRecording() {
   if (!ready || recording || !stream) return;
   const mime = pickMime();
@@ -1573,11 +1667,14 @@ function startRecording() {
 
   const draw = () => {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const useFilter = 'filter' in ctx;
+    const useFilter = !needsVideoColorFallback(ctx);
     const f = previewFilterCSS();
     if (useFilter) ctx.filter = f;
     const r = drawVideo(ctx, canvas.width, vidH, mirror);
     if (useFilter) ctx.filter = 'none';
+    else if (r && !applyVideoColorFallback(ctx, r)) {
+      if (!rec.filterWarned) { rec.filterWarned = true; toast('Không áp dụng được bộ lọc màu cho video trên thiết bị này.'); }
+    }
     const tint = tintInfo();
     if (r && tint.alpha > 0.01) {
       ctx.save();
@@ -1781,6 +1878,16 @@ $('removeLogo').onclick = () => {
 };
 
 /* ---------- Hướng dẫn sử dụng ---------- */
+const GUIDE_VERSION = 16;
+const APP_VERSION = 16;
+let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
+let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
+function announceUpdateOnce() {
+  if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
+  updateNoticePending = false;
+  store.set('updateNoticeVersion', APP_VERSION);
+  toast('DA Stamp v16 vừa cập nhật: GPS an toàn hơn, lọc màu video iPhone dự phòng và hướng dẫn mở quyền mới. Bấm ? để xem “Có gì mới”.');
+}
 function openGuide() {
   const g = $('guide'); if (!g) return;
   g.hidden = false;
@@ -1790,10 +1897,15 @@ function closeGuide() {
   const g = $('guide'); if (!g) return;
   g.hidden = true;
   store.set('guideSeen', true);
+  store.set('guideVersion', GUIDE_VERSION);
+  if (onboardingPending) {
+    onboardingPending = false;
+    startCamera().finally(() => startGps());
+  }
 }
 function maybeAutoGuide() {
   const g = $('guide'); if (!g) return;
-  if (store.get('guideSeen', false) || !ready || recording || !$('errorCard').hidden || !g.hidden) return;
+  if (Number(store.get('guideVersion', 0)) >= GUIDE_VERSION || !ready || recording || !$('errorCard').hidden || !g.hidden) return;
   openGuide();
 }
 $('helpBtn').onclick = () => { if (!recording) openGuide(); };
@@ -1838,7 +1950,7 @@ function applyStampModeUI() {
   if (dg) dg.hidden = !device;
   const hint = $('stampModeHint');
   if (hint) hint.textContent = device
-    ? 'Đang bật Chế độ 2 — Khung thiết bị: ảnh/video có thanh trắng dưới cùng (tên thiết bị, giờ ngày, thương hiệu, thông số) như ảnh mẫu; không vẽ dấu ảnh, địa chỉ hay logo. Mục "Vị trí" chỉ hiển thị ở Chế độ 1 nhưng vẫn lấy GPS sẵn.'
+    ? 'Đang bật Chế độ 2 — Khung thiết bị: ảnh/video có thanh trắng dưới cùng (tên thiết bị, giờ ngày, thương hiệu, thông số) như ảnh mẫu; không vẽ dấu ảnh, địa chỉ hay logo. Có thể mở mục "Vị trí" để cập nhật GPS; địa chỉ chỉ in ở Chế độ 1.'
     : 'Đang bật Chế độ 1 — Dấu ảnh: ảnh/video có dấu thời gian, địa chỉ, ghi chú và logo như bản gốc; không có thanh thiết bị.';
 }
 function syncControls() {
@@ -1852,9 +1964,6 @@ function syncControls() {
   $('sharpness').value = opts.sharpness;
   $('sharpnessVal').textContent = opts.sharpness + '%';
   syncColorControls();
-  $('deviceName').value = opts.deviceName || '';
-  $('deviceBrand').value = opts.deviceBrand || '';
-  $('deviceSpec').value = opts.deviceSpec || '';
   updateDeviceHint();
   $('grid').hidden = !opts.grid;
   $('gridBtn').classList.toggle('on', !!opts.grid);
@@ -1888,7 +1997,7 @@ document.querySelectorAll('[data-opt]').forEach(el => el.onchange = () => {
     }
   }
   if (k === 'aspect') { renderLenses(); layout(); }
-  if (k === 'stampMode') { applyStampModeUI(); layout(); }
+  if (k === 'stampMode') { store.set('stampModeChosen', true); applyStampModeUI(); layout(); }
   if (k === 'res') startCamera();
   if (k === 'address') { reverseGeocode(false); updateGpsParsedInfo(); }
   if (k === 'autofocus') {
@@ -1912,12 +2021,7 @@ document.querySelectorAll('#brightness, #contrast, #saturation, #warmth').forEac
   };
 });
 
-/* Ô nhập tên thiết bị / thương hiệu / thông số */
-['deviceName', 'deviceBrand', 'deviceSpec'].forEach(id => {
-  const el = $(id);
-  el.oninput = () => { opts[id] = el.value; store.set('opts', opts); if (id === 'deviceName') updateDeviceHint(); refreshDevicePreview(); };
-  el.onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-});
+/* Ô nhập ghi chú/address */
 
 /* Nút AF trên khung hình */
 $('afBtn').onclick = () => {
@@ -2021,7 +2125,6 @@ $('colorQuickBtn').onclick = () => {
 $('gpsQuickBtn').onclick = preciseLocate;
 $('settingsClose').onclick = () => {
   $('note').blur(); $('addrOverride').blur(); $('houseOverride').blur();
-  ['deviceName', 'deviceBrand', 'deviceSpec'].forEach(id => $(id).blur());
   $('settings').hidden = true; window.scrollTo(0, 0);
 };
 $('gpsChip').onclick = forceRefreshGps;
@@ -2034,11 +2137,12 @@ shutter.onclick = () => { if (mode === 'photo') takePhoto(); else recording ? st
 
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { stopRecording(); camToken++; ready = false; starting = false; stopStream(); updateShutter(); }
-  else { startCamera(); startGps(); }
+  else if (!onboardingPending) { startCamera(); startGps(); }
 });
 
 syncControls();
 const savedLogo = store.get('logo', null); if (savedLogo) setLogo(savedLogo);
-startCamera();
-startGps();
+if (onboardingPending) openGuide();
+else { startCamera(); startGps(); }
+refineDeviceModel();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

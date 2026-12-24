@@ -1,5 +1,5 @@
 // Ưu tiên mạng (để bản cập nhật có hiệu lực ngay), dùng cache khi mất mạng.
-const CACHE = 'dauanh-v14';
+const CACHE = 'dauanh-v16';
 const SHELL = ['./', 'index.html', 'styles.css', 'app.js', 'config.json', 'manifest.webmanifest',
   'icons/favicon-32.png', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png'];
 self.addEventListener('install', e => {

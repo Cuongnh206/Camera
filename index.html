@@ -2,15 +2,15 @@
 <html lang="vi">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="theme-color" content="#ffffff">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta name="apple-mobile-web-app-title" content="Dấu Ảnh">
+<meta name="apple-mobile-web-app-title" content="DA Stamp">
 <meta name="format-detection" content="telephone=no">
-<title>Dấu Ảnh</title>
+<title>DA Stamp</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/icon-180.png">
@@ -76,6 +76,7 @@
       <h2 id="errTitle"></h2>
       <p id="errText"></p>
       <ol id="errSteps"></ol>
+      <div id="errPermissionLinks" class="guideLinks" hidden></div>
       <div class="row">
         <button id="errClose" class="btn" type="button">Đóng</button>
         <button id="errRetry" class="btn primary" type="button">Thử lại</button>
@@ -103,6 +104,7 @@
       <button type="button" data-mode="video">Video</button>
       <button type="button" data-mode="photo" class="on">Ảnh</button>
     </div>
+    <small class="appCopyright">© Hồng Cường</small>
     <small class="osm">Địa chỉ © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></small>
   </footer>
 </main>
@@ -115,8 +117,8 @@
       <h3>Chế độ đóng dấu</h3>
       <label class="selRow">Chế độ
         <select id="stampMode" data-opt="stampMode">
+          <option value="stamp">1 · Dấu ảnh (mặc định · địa chỉ, ghi chú)</option>
           <option value="device">2 · Khung thiết bị (ảnh mẫu)</option>
-          <option value="stamp">1 · Dấu ảnh (địa chỉ, ghi chú)</option>
         </select>
       </label>
       <p class="hint" id="stampModeHint"></p>
@@ -142,8 +144,8 @@
       <label class="selRow">Định dạng ngày
         <select data-opt="dateFmt">
           <option value="longvn">23 Tháng 12, 2026</option>
-          <option value="full">Thứ Hai, 22/12/2026</option>
-          <option value="short">Thứ 2, 22/12/2026</option>
+          <option value="full">Thứ Ba, 22/12/2026</option>
+          <option value="short">Thứ 3, 22/12/2026</option>
           <option value="plain">22/12/2026 (không thứ)</option>
           <option value="iso">2026-12-22</option>
         </select>
@@ -276,18 +278,11 @@
     </div>
 
     <div class="group" id="deviceGroup">
-      <h3>Khung thiết bị & Thời gian — Chế độ 2 (như ảnh mẫu)</h3>
-      <label class="field">Tên thiết bị của bạn (để trống = tự lấy tên máy đang dùng)
-        <input id="deviceName" type="text" maxlength="40" placeholder="VD: iPhone 15 Pro, OPPO Find X9 Pro…" enterkeyhint="done">
-      </label>
-      <p class="hint" id="deviceDetectedHint"></p>
-      <label class="field">Chữ thương hiệu bên phải
-        <input id="deviceBrand" type="text" maxlength="24" placeholder="VD: HASSELBLAD" enterkeyhint="done">
-      </label>
-      <label class="field">Thông số máy ảnh (để trống = tự động)
-        <input id="deviceSpec" type="text" maxlength="60" placeholder="VD: 41mm f/4.0 1/100s ISO320" enterkeyhint="done">
-      </label>
-      <p class="hint">Thanh trắng dưới cùng hiển thị tên thiết bị của bạn (tự lấy theo máy đang dùng nếu để trống), giờ ngày (theo "Thời gian" ở trên, kể cả giờ thủ công), thương hiệu và thông số như ảnh mẫu. Thông số tự động lấy theo zoom, camera và ánh sáng khung hình. Ở chế độ này không vẽ dấu ảnh, địa chỉ hay logo.</p>
+      <h3>Khung thiết bị & Thông tin camera — Chế độ 2</h3>
+      <p class="hint" id="deviceDetectedHint">Đang tự nhận diện thiết bị…</p>
+      <p class="hint" id="deviceCameraHint">Thông tin camera sẽ hiện sau khi cho phép camera.</p>
+      <p class="hint">Thanh trắng lấy tên máy và hãng tự động khi trình duyệt cung cấp; tự đọc camera trước/sau, độ phân giải, FPS và mức zoom đang dùng. Trình duyệt không cung cấp khẩu độ, ISO hay tốc độ phơi sáng nên app không tự ghi các số đó. Không cần nhập tay.</p>
+      <p class="hint">Chế độ này chỉ có thanh thiết bị ở dưới; địa chỉ, ghi chú và logo chỉ xuất hiện trong Chế độ 1.</p>
     </div>
 
     <div class="group" id="logoGroup">
@@ -311,7 +306,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 14</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 16</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -324,15 +319,41 @@
 <div id="guide" class="sheet guideSheet" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
   <div class="panel">
     <div class="head"><h2 id="guideTitle">Hướng dẫn sử dụng</h2><button id="guideCloseBtn" class="btn primary" type="button">Đóng</button></div>
-    <p class="guideIntro">Chào mừng bạn đến với <b>Dấu Ảnh</b>! Chỉ vài bước là có ảnh/video đóng dấu đẹp:</p>
+    <p class="guideIntro">Chào mừng bạn đến với <b>DA Stamp</b>! Hãy cấp quyền cho camera và vị trí ở bước đầu; ứng dụng sẽ chưa bật camera/GPS cho đến khi bạn bấm bắt đầu.</p>
+
+    <section class="guidePermission" aria-labelledby="permissionGuideTitle">
+      <h3 id="permissionGuideTitle">Bước đầu · Mở quyền trên thiết bị mới</h3>
+      <ol>
+        <li><b>Camera:</b> khi trình duyệt hỏi, chọn <b>Cho phép</b>. Nếu trước đó đã chặn, mở Cài đặt của trang web này → Camera → Cho phép rồi tải lại.</li>
+        <li><b>Vị trí:</b> chọn <b>Cho phép khi dùng</b>; bật <b>Vị trí chính xác</b> nếu thiết bị có tùy chọn đó. GPS có sai số lớn thì app sẽ ẩn địa chỉ tự động để tránh ghi nhầm.</li>
+        <li><b>Micro:</b> chỉ cần khi chuyển sang <b>Video</b>; khi được hỏi hãy chọn Cho phép để video có tiếng.</li>
+        <li><b>iPhone/iPad:</b> Safari → nút <b>aA</b> / menu trang ở thanh địa chỉ → Cài đặt trang web → Camera, Micrô, Vị trí → Cho phép. Nếu đã cài ra Màn hình chính, kiểm tra Cài đặt iPhone → Quyền riêng tư &amp; Bảo mật → Camera / Micrô / Dịch vụ định vị.</li>
+        <li><b>Android (Chrome):</b> bấm biểu tượng bên trái địa chỉ web → Quyền → cho phép Camera và Vị trí. Nếu vẫn bị chặn: Chrome → ⋮ → Cài đặt → Cài đặt trang web; kiểm tra thêm Cài đặt điện thoại → Ứng dụng → Chrome → Quyền.</li>
+        <li><b>Máy tính (Chrome/Edge):</b> bấm biểu tượng ổ khóa / quyền trang web cạnh địa chỉ → bật Camera, Micrô và Vị trí.</li>
+      </ol>
+      <p class="guideLinks"><a href="https://support.apple.com/guide/iphone/control-access-to-hardware-features-iph168c4bbd5/ios" target="_blank" rel="noopener">Apple · quyền Camera/Micrô</a><a href="https://support.apple.com/en-us/102647" target="_blank" rel="noopener">Apple · Dịch vụ định vị</a><a href="https://support.google.com/chrome/answer/114662?hl=vi&amp;co=GENIE.Platform%3DAndroid" target="_blank" rel="noopener">Chrome Android · quyền trang web</a><a href="https://support.google.com/chrome/answer/114662?hl=vi&amp;co=GENIE.Platform%3DiOS" target="_blank" rel="noopener">Chrome iPhone/iPad · quyền trang web</a></p>
+      <p class="hint">Các liên kết mở hướng dẫn chính thức; trình duyệt không cho trang web tự bật quyền trong Cài đặt. Nếu không thấy câu hỏi quyền, hãy chỉnh trong Cài đặt theo hướng dẫn ở trên rồi quay lại.</p>
+    </section>
+
+    <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
+      <h3 id="guideUpdatesTitle">DA Stamp v16 · Có gì mới</h3>
+      <ul>
+        <li><b>Chế độ 1 · Dấu ảnh</b> là mặc định mới; Chế độ 2 vẫn có thể chọn riêng.</li>
+        <li><b>GPS kém chính xác:</b> báo đỏ khi sai số trên 100m, không tự in địa chỉ nhà; tọa độ luôn kèm sai số.</li>
+        <li><b>Ảnh trung thực hơn:</b> giờ/ngày và địa chỉ nhập tay được đánh dấu; camera chỉ hiện tên máy, trước/sau, độ phân giải, FPS và zoom mà trình duyệt thực sự cung cấp.</li>
+        <li><b>Video iPhone:</b> có xử lý màu dự phòng nếu trình duyệt không hỗ trợ bộ lọc Canvas; máy yếu có thể quay ít mượt hơn.</li>
+        <li><b>Đã sửa:</b> chữ GPS không mất ở màn hình ngang, ngày 22/12/2026 ghi đúng Thứ Ba, cho phép phóng to trang.</li>
+        <li><b>Nhận diện:</b> tên app DA Stamp, icon camera có ảnh/GPS và dòng © Hồng Cường.</li>
+      </ul>
+    </section>
 
     <div class="guideStep">
       <span class="guideNum">1</span>
       <div>
         <h4>Chọn chế độ đóng dấu</h4>
         <p>Bấm nút <b>☰</b> góc trên trái → mục <b>Chế độ đóng dấu</b>:<br>
-        • <b>Chế độ 1 · Dấu ảnh:</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
-        • <b>Chế độ 2 · Khung thiết bị (mặc định):</b> thanh trắng dưới cùng giống ảnh mẫu — tên máy của bạn, giờ ngày, thương hiệu, thông số.<br>
+        • <b>Chế độ 1 · Dấu ảnh (mặc định):</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
+        • <b>Chế độ 2 · Khung thiết bị:</b> thanh trắng dưới cùng giống ảnh mẫu — tên máy của bạn, giờ ngày, thương hiệu, thông số.<br>
         Mỗi ảnh/video chỉ dùng một chế độ.</p>
       </div>
     </div>
@@ -341,7 +362,7 @@
       <span class="guideNum">2</span>
       <div>
         <h4>Vị trí &amp; địa chỉ</h4>
-        <p>Khi được hỏi, bấm <b>Cho phép Vị trí</b>. Bấm nút GPS cạnh tên app (hoặc nút định vị bên phải khung hình) để <b>lấy vị trí chính xác</b>. GPS có thể thiếu số nhà — mở Cài đặt, nhập bổ sung vào ô <b>Số nhà / đường</b>. Địa chỉ hiển thị ở Chế độ 1.</p>
+        <p>Bấm biểu tượng ghim ở cạnh phải khung hình để <b>lấy vị trí chính xác</b>. Nếu GPS thiếu số nhà, mở Cài đặt ở Chế độ 1 và nhập bổ sung ô <b>Số nhà / đường</b>; địa chỉ thủ công sẽ được đánh dấu trên ảnh.</p>
       </div>
     </div>
 
@@ -385,7 +406,7 @@
       </div>
     </div>
 
-    <button id="guideStartBtn" class="btn primary big" type="button">Đã hiểu, bắt đầu chụp</button>
+    <button id="guideStartBtn" class="btn primary big" type="button">Tiếp tục · Cấp quyền thiết bị</button>
     <p class="hint guideFootHint">Cần xem lại? Bấm nút <b>?</b> ở góc trên trái hoặc mở <b>Cài đặt → Hướng dẫn sử dụng</b>.</p>
   </div>
 </div>

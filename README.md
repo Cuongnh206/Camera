@@ -1,19 +1,31 @@
-# Dấu Ảnh: chụp ảnh / quay video có đóng dấu (PWA cho iPhone)
+# DA Stamp: chụp ảnh / quay video có đóng dấu (PWA cho iPhone)
+
+- **Tên ứng dụng:** DA Stamp. **Bản quyền hiển thị:** © Hồng Cường. Bộ icon mới là hình camera + ảnh có đóng dấu/GPS (không dùng chữ DA làm hình chính).
 
 ## Hướng dẫn sử dụng trong app
-- Lần đầu mở app, bảng **Hướng dẫn sử dụng** tự hiện (7 bước: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone). Bấm "Đã hiểu, bắt đầu chụp" để đóng và không tự hiện lại.
-- Muốn xem lại bất cứ lúc nào: bấm nút **?** ở góc trên trái màn hình chính, hoặc mở **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Đã hiểu, bắt đầu chụp**, phím Esc hoặc chạm ra ngoài để đóng.
+- Lần đầu cài/mở trên thiết bị hoặc sau khi có bản hướng dẫn mới, app hiện bảng **Mở quyền & Hướng dẫn** trước khi xin Camera/GPS. Đọc 6 bước quyền thiết bị, bấm **Tiếp tục · Cấp quyền thiết bị**, rồi chấp nhận hộp thoại Camera/Vị trí; Micro được hỏi khi chuyển sang Video. Có link chính thức Apple/Google trong bảng. Trình duyệt không cho website tự bật quyền trong Cài đặt; nếu đã chặn, làm theo bước trên thiết bị rồi tải lại.
+- Bảng kèm 7 bước dùng app: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
+- Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
+
+## Bản cập nhật v16 · Tính năng và sửa lỗi
+- Hướng dẫn mở Camera/Vị trí hiện trước khi xin quyền lần đầu; có từng bước cho iPhone, Android, Chrome/Edge và link trợ giúp Apple/Google. Khi quay Video mới hỏi quyền Micro.
+- Chế độ 1 (Dấu ảnh) thành mặc định; GPS sai số >100m báo đỏ, ẩn địa chỉ tự động và in kèm sai số tọa độ.
+- Đánh dấu giờ/ngày và địa chỉ nhập tay, GPS yếu trên dấu ảnh; khung thiết bị tự lấy tên máy và thông tin stream camera thật, không có ô tự nhập. Không bịa khẩu độ, ISO hay tốc độ phơi sáng.
+- Bổ sung xử lý màu dự phòng cho video trên Safari iOS khi Canvas filter không khả dụng; giữ chữ GPS ở chế độ ngang, sửa ngày mẫu 22/12/2026 thành Thứ Ba, bật lại pinch-to-zoom trình duyệt.
+- Đổi nhận diện thành **DA Stamp**, icon camera + ảnh/GPS, bản quyền hiển thị **© Hồng Cường**.
+- Khi mở sau bản cũ, hiện thông báo cập nhật một lần; nội dung đầy đủ nằm ở **Hướng dẫn sử dụng → Có gì mới**.
 
 ## Hai chế độ đóng dấu (chọn trong Cài đặt → "Chế độ đóng dấu")
-- **Chế độ 1 · Dấu ảnh**: dấu thời gian, địa chỉ (số nhà / phường xã / tỉnh thành, tự nhập số nhà nếu GPS thiếu), tọa độ, ghi chú, logo — như bản gốc. Không có thanh thiết bị.
-- **Chế độ 2 · Khung thiết bị** (mặc định): thanh trắng dưới cùng kiểu ảnh mẫu — tên thiết bị của người dùng (tự lấy tên máy đang dùng nếu để trống, ví dụ iPhone / OPPO Find X9 Pro; "OPPO Find X9 Pro" chỉ là ví dụ, không phải mặc định), giờ/ngày, chữ thương hiệu in nghiêng giãn cách, chấm cam + thông số ống kính (tự động theo zoom/ánh sáng hoặc tự nhập). Không vẽ dấu ảnh/địa chỉ/logo.
+- **Chế độ 1 · Dấu ảnh** (mặc định mới): dấu thời gian, địa chỉ (số nhà / phường xã / tỉnh thành, tự nhập số nhà nếu GPS thiếu), tọa độ, ghi chú, logo — như bản gốc. Không có thanh thiết bị.
+- **Chế độ 2 · Khung thiết bị**: thanh trắng dưới cùng kiểu ảnh mẫu — tên máy/hãng tự nhận diện nếu trình duyệt cung cấp, cùng camera trước/sau, độ phân giải, FPS và zoom đang dùng. Không có ô tự nhập thiết bị/camera. Trình duyệt không cung cấp khẩu độ, ISO hay tốc độ phơi sáng nên app không hiển thị hoặc đoán các số đó.
 - Chỉ dùng **một trong hai** chế độ cho mỗi ảnh/video; đổi trong Cài đặt. Ảnh và video đều áp dụng cùng chế độ.
 
 ## Tính năng khác
 - Zoom 1×–8× (thanh trượt, nút cuộn chuột, chụm 2 ngón; ưu tiên zoom phần cứng nếu máy hỗ trợ) — kèm thông số tiêu cự tự động.
 - Lấy nét tự động (AF) mặc định bật; nút AF trên khung hình để bật/tắt; chạm khung hình để lấy nét điểm.
 - Chỉnh sáng / tương phản / độ bão hòa / nhiệt độ màu + tự động cân bằng sáng & màu (Auto).
-- "Lấy vị trí chính xác": xin GPS độ chính xác cao, chờ tín hiệu tốt nhất vài giây rồi mới tra địa chỉ.
+- "Lấy vị trí chính xác": dùng API định vị có sẵn của trình duyệt (`navigator.geolocation.watchPosition`, độ chính xác cao, mẫu mới); trên iPhone Safari chuyển xuống dịch vụ vị trí iOS. PWA không đọc được danh sách Wi‑Fi/cột sóng để gọi Google Geolocation API, nên không gửi IP để đoán vị trí. Nếu sai số vượt 100m, báo GPS yếu, ẩn địa chỉ tự động và in kèm sai số tọa độ.
+- Dấu ảnh sẽ ghi rõ **GIỜ / NGÀY NHẬP TAY**, **ĐỊA CHỈ CÓ PHẦN NHẬP TAY** hoặc **GPS YẾU** khi có các tình huống đó. Không dùng ảnh làm bằng chứng chấm công/nghiệm thu nếu chưa có quy trình xác minh.
 
 ## Đưa lên HTTPS (bắt buộc)
 - Netlify: mở https://app.netlify.com/drop rồi kéo thả cả thư mục `dauanh` vào (đăng nhập để giữ trang lâu dài).
@@ -46,6 +58,7 @@ Chính sách bắt buộc: https://operations.osmfoundation.org/policies/nominat
 - Ảnh chụp từ khung hình camera web (tối đa khoảng 4K), không có xử lý HDR như app Camera, không ghi EXIF GPS.
 - Chuyển app khác khi đang quay sẽ dừng quay. Nên quay đoạn ngắn (vài phút) để tránh đầy bộ nhớ.
 - Xoay máy giữa lúc quay: video giữ chiều ban đầu, thêm viền đen.
-- Video có thanh thiết bị / dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt; riêng lọc sáng/tương phản/bão hòa khi quay video cần trình duyệt hỗ trợ `ctx.filter` (Chrome/Edge; Safari/iPhone có thể không áp dụng cho video, ảnh vẫn áp dụng bình thường).
+- Video có thanh thiết bị / dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt. Nếu Canvas `ctx.filter` không dùng được (bao gồm Safari iOS), app dùng xử lý pixel dự phòng cho sáng/tương phản/bão hòa; có thể giảm tốc độ khung hình trên máy yếu.
+- Có thể phóng to trang bằng cử chỉ trình duyệt; giao diện ngang giữ chữ GPS hiển thị.
 - Đã kiểm thử tự động trên Chrome (giả lập camera/GPS); chưa thể kiểm thử trực tiếp trên iPhone thật trong môi trường này.
 - Đóng dấu dùng giờ và GPS của điện thoại; không phải bằng chứng chống chỉnh sửa.

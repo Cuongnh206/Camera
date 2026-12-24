@@ -1,6 +1,6 @@
 {
-  "name": "Dấu Ảnh - Chụp & quay có đóng dấu",
-  "short_name": "Dấu Ảnh",
+  "name": "DA Stamp - Camera đóng dấu ảnh & video",
+  "short_name": "DA Stamp",
   "lang": "vi",
   "start_url": "./",
   "scope": "./",

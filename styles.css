@@ -423,6 +423,7 @@ footer {
   background: var(--chrome-ink);
 }
 
+.appCopyright { display: block; font-size: 10px; color: #777; margin: 3px 0 1px; }
 .osm { display: block; font-size: 10px; color: #9ca3af; }
 a { color: #2563eb; text-decoration: none; }
 
@@ -465,6 +466,29 @@ a { color: #2563eb; text-decoration: none; }
 /* ---------- Hướng dẫn sử dụng ---------- */
 .guideSheet { z-index: 15; }
 .guideIntro { font-size: 14px; line-height: 1.5; margin: 2px 2px 12px; color: #111; }
+.guidePermission {
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin: 0 0 14px;
+}
+.guidePermission h3 { font-size: 16px; margin: 0 0 8px; }
+.guidePermission ol { margin: 0 0 10px 20px; padding: 0; }
+.guidePermission li { font-size: 13px; line-height: 1.5; color: #374151; margin: 7px 0; }
+.guideUpdates {
+  background: #f0f5ff;
+  border: 1px solid #d5e2ff;
+  border-radius: 14px;
+  padding: 12px 15px;
+  margin: 0 0 14px;
+}
+.guideUpdates h3 { font-size: 15px; margin: 0 0 7px; color: #174ea6; }
+.guideUpdates ul { margin: 0 0 0 18px; padding: 0; }
+.guideUpdates li { font-size: 12.5px; line-height: 1.45; color: #374151; margin: 5px 0; }
+.guideLinks { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.guideLinks a { display: inline-flex; align-items: center; min-height: 36px; border-radius: 999px; padding: 6px 12px; background: #e8f0fe; color: #174ea6; font-size: 12.5px; font-weight: 700; }
+#errorCard .guideLinks a { white-space: normal; }
 .guideStep {
   display: flex;
   gap: 12px;
@@ -674,21 +698,23 @@ a { color: #2563eb; text-decoration: none; }
   #app { flex-direction: row; }
   header {
     grid-template-columns: 1fr;
-    grid-template-rows: auto 1fr auto;
+    grid-template-rows: auto auto 1fr;
     justify-items: center;
-    width: 66px;
+    width: 118px;
     padding: 10px 6px;
   }
   .hdrLeft { flex-direction: column; }
-  .hdrCenter { writing-mode: horizontal-tb; }
+  .hdrCenter { writing-mode: horizontal-tb; width: 100%; }
   .chip.gps {
-    max-width: 58px;
+    max-width: 108px;
+    width: 100%;
+    min-height: 34px;
     padding: 4px 6px;
     font-size: 10px;
-    flex-direction: column;
+    flex-direction: row;
     border-radius: 12px;
   }
-  .chip.gps span { display: none; }
+  .chip.gps span { display: block; min-width: 0; }
   .hdrRight { flex-direction: column; }
   footer {
     display: flex;
