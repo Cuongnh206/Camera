@@ -7,6 +7,10 @@
 - Bảng kèm 7 bước dùng app: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
 
+## Bản cập nhật v17 · Làm mới tên và icon PWA
+- Đổi URL icon sang file versioned mới để tránh iPhone dùng bản icon đã cache; tiêu đề và tên màn hình chính là **DA Stamp**, hình đại diện là camera + ảnh/GPS.
+- App vẫn có dòng **© Hồng Cường**. Nếu biểu tượng cũ trên iPhone chưa đổi sau cập nhật, cần lưu ảnh trong Thư viện app ra Photos, sau đó xóa biểu tượng cũ và thêm lại app từ Safari.
+
 ## Bản cập nhật v16 · Tính năng và sửa lỗi
 - Hướng dẫn mở Camera/Vị trí hiện trước khi xin quyền lần đầu; có từng bước cho iPhone, Android, Chrome/Edge và link trợ giúp Apple/Google. Khi quay Video mới hỏi quyền Micro.
 - Chế độ 1 (Dấu ảnh) thành mặc định; GPS sai số >100m báo đỏ, ẩn địa chỉ tự động và in kèm sai số tọa độ.

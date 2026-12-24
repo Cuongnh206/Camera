@@ -1878,15 +1878,15 @@ $('removeLogo').onclick = () => {
 };
 
 /* ---------- Hướng dẫn sử dụng ---------- */
-const GUIDE_VERSION = 16;
-const APP_VERSION = 16;
+const GUIDE_VERSION = 17;
+const APP_VERSION = 17;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v16 vừa cập nhật: GPS an toàn hơn, lọc màu video iPhone dự phòng và hướng dẫn mở quyền mới. Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v17: icon camera và tên mới đã được cập nhật. Nếu biểu tượng iPhone vẫn cũ, hãy lưu ảnh trước rồi xóa/cài lại từ Safari. Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
