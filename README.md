@@ -1,5 +1,9 @@
 # Dấu Ảnh: chụp ảnh / quay video có đóng dấu (PWA cho iPhone)
 
+## Hướng dẫn sử dụng trong app
+- Lần đầu mở app, bảng **Hướng dẫn sử dụng** tự hiện (7 bước: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone). Bấm "Đã hiểu, bắt đầu chụp" để đóng và không tự hiện lại.
+- Muốn xem lại bất cứ lúc nào: bấm nút **?** ở góc trên trái màn hình chính, hoặc mở **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Đã hiểu, bắt đầu chụp**, phím Esc hoặc chạm ra ngoài để đóng.
+
 ## Hai chế độ đóng dấu (chọn trong Cài đặt → "Chế độ đóng dấu")
 - **Chế độ 1 · Dấu ảnh**: dấu thời gian, địa chỉ (số nhà / phường xã / tỉnh thành, tự nhập số nhà nếu GPS thiếu), tọa độ, ghi chú, logo — như bản gốc. Không có thanh thiết bị.
 - **Chế độ 2 · Khung thiết bị** (mặc định): thanh trắng dưới cùng kiểu ảnh mẫu — tên thiết bị của người dùng (tự lấy tên máy đang dùng nếu để trống, ví dụ iPhone / OPPO Find X9 Pro; "OPPO Find X9 Pro" chỉ là ví dụ, không phải mặc định), giờ/ngày, chữ thương hiệu in nghiêng giãn cách, chấm cam + thông số ống kính (tự động theo zoom/ánh sáng hoặc tự nhập). Không vẽ dấu ảnh/địa chỉ/logo.

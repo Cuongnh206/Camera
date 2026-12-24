@@ -72,11 +72,13 @@ function showError(kind, title, text, steps, retry) {
   $('errSteps').replaceChildren(...steps.map(s => Object.assign(document.createElement('li'), { textContent: s })));
   $('errorCard').hidden = false;
   $('loading').hidden = true;
+  if ($('guide') && !$('guide').hidden) $('guide').hidden = true; // không che thẻ báo lỗi
 }
 function hideError(kind) { if (!kind || errorKind === kind) { $('errorCard').hidden = true; errorKind = ''; } }
 $('errClose').onclick = () => {
   const wasCam = errorKind === 'cam'; hideError();
   if (wasCam && gpsBlocked) gpsDenied();
+  else maybeAutoGuide();
 };
 $('errRetry').onclick = () => { const r = retryAction; hideError(); r && r(); };
 
@@ -292,6 +294,7 @@ function updateShutter() {
   $('flipBtn').disabled = starting || !!recording;
   $('hdBtn').disabled = !!recording || capturing;
   $('settingsBtn').disabled = !!recording;
+  if ($('helpBtn')) $('helpBtn').disabled = !!recording;
   updateAfButton();
   renderLenses();
   document.querySelectorAll('#modes button').forEach(b => {
@@ -357,6 +360,7 @@ async function startCamera(allowAudioFallback = true) {
     layout(); updateShutter();
     autoAdj.ready = false;
     updateAutoColor(false);
+    maybeAutoGuide();
   } catch (err) {
     if (token !== camToken) return;
     if (camId && err.name !== 'NotAllowedError') { camId = null; return startCamera(allowAudioFallback); }
@@ -1775,6 +1779,29 @@ $('removeLogo').onclick = () => {
   logoImg = null; logoVersion++; store.del('logo'); lastKey = '';
   toast('Đã xóa logo.');
 };
+
+/* ---------- Hướng dẫn sử dụng ---------- */
+function openGuide() {
+  const g = $('guide'); if (!g) return;
+  g.hidden = false;
+  const p = g.querySelector('.panel'); if (p) p.scrollTop = 0;
+}
+function closeGuide() {
+  const g = $('guide'); if (!g) return;
+  g.hidden = true;
+  store.set('guideSeen', true);
+}
+function maybeAutoGuide() {
+  const g = $('guide'); if (!g) return;
+  if (store.get('guideSeen', false) || !ready || recording || !$('errorCard').hidden || !g.hidden) return;
+  openGuide();
+}
+$('helpBtn').onclick = () => { if (!recording) openGuide(); };
+if ($('guideSettingsBtn')) $('guideSettingsBtn').onclick = () => { if (!recording) openGuide(); };
+$('guideCloseBtn').onclick = closeGuide;
+$('guideStartBtn').onclick = closeGuide;
+$('guide').addEventListener('click', e => { if (e.target === $('guide')) closeGuide(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('guide').hidden) closeGuide(); });
 
 /* ---------- Giao diện & Đồng bộ tùy chỉnh ---------- */
 let toastTimer;

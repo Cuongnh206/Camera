@@ -462,6 +462,38 @@ a { color: #2563eb; text-decoration: none; }
 .head h2 { font-size: 17px; font-weight: 700; }
 .head .btn { min-height: 34px; padding: 4px 16px; font-size: 14px; border-radius: 999px; }
 
+/* ---------- Hướng dẫn sử dụng ---------- */
+.guideSheet { z-index: 15; }
+.guideIntro { font-size: 14px; line-height: 1.5; margin: 2px 2px 12px; color: #111; }
+.guideStep {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: var(--sheet-card);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+}
+.guideNum {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #111;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  margin-top: 1px;
+}
+.guideStep h4 { font-size: 14.5px; font-weight: 700; margin: 2px 0 4px; }
+.guideStep p { font-size: 13px; line-height: 1.55; color: #4b5563; margin: 0; }
+.guideStep p b { color: #111; font-weight: 600; }
+#guideStartBtn { margin-top: 4px; }
+.guideFootHint { text-align: center; margin: 10px 0 0; }
+
 .group {
   background: var(--sheet-card);
   border-radius: 14px;

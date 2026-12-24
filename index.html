@@ -23,6 +23,9 @@
       <button id="settingsBtn" class="topIcon" type="button" aria-label="Tùy chỉnh" title="Tùy chỉnh">
         <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6.5h16M4 12h16M4 17.5h10"/></svg>
       </button>
+      <button id="helpBtn" class="topIcon" type="button" aria-label="Hướng dẫn sử dụng" title="Hướng dẫn sử dụng">
+        <svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.2a2.5 2.5 0 0 1 4.9.7c0 1.7-2.5 2.1-2.5 3.8"/><circle cx="12" cy="16.9" r=".7" fill="currentColor" stroke="none"/></svg>
+      </button>
     </div>
     <div class="hdrCenter">
       <button id="gpsChip" class="chip gps" type="button" title="Bấm để làm mới GPS"><i id="gpsDot"></i><span id="gpsText">Đang tìm GPS…</span></button>
@@ -304,8 +307,11 @@
     </div>
 
     <div class="group last">
-      <div class="row compact"><button id="resetBtn" class="btn" type="button">Khôi phục cài đặt mặc định</button></div>
-      <p class="hint">Phiên bản 13</p>
+      <div class="row compact">
+        <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
+        <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
+      </div>
+      <p class="hint">Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 14</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -314,6 +320,75 @@
 
 <input id="hdInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="logoInput" type="file" accept="image/*" hidden>
+
+<div id="guide" class="sheet guideSheet" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
+  <div class="panel">
+    <div class="head"><h2 id="guideTitle">Hướng dẫn sử dụng</h2><button id="guideCloseBtn" class="btn primary" type="button">Đóng</button></div>
+    <p class="guideIntro">Chào mừng bạn đến với <b>Dấu Ảnh</b>! Chỉ vài bước là có ảnh/video đóng dấu đẹp:</p>
+
+    <div class="guideStep">
+      <span class="guideNum">1</span>
+      <div>
+        <h4>Chọn chế độ đóng dấu</h4>
+        <p>Bấm nút <b>☰</b> góc trên trái → mục <b>Chế độ đóng dấu</b>:<br>
+        • <b>Chế độ 1 · Dấu ảnh:</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
+        • <b>Chế độ 2 · Khung thiết bị (mặc định):</b> thanh trắng dưới cùng giống ảnh mẫu — tên máy của bạn, giờ ngày, thương hiệu, thông số.<br>
+        Mỗi ảnh/video chỉ dùng một chế độ.</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">2</span>
+      <div>
+        <h4>Vị trí &amp; địa chỉ</h4>
+        <p>Khi được hỏi, bấm <b>Cho phép Vị trí</b>. Bấm nút GPS cạnh tên app (hoặc nút định vị bên phải khung hình) để <b>lấy vị trí chính xác</b>. GPS có thể thiếu số nhà — mở Cài đặt, nhập bổ sung vào ô <b>Số nhà / đường</b>. Địa chỉ hiển thị ở Chế độ 1.</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">3</span>
+      <div>
+        <h4>Chụp ảnh &amp; quay video</h4>
+        <p>Chọn <b>Ảnh</b> hoặc <b>Video</b> ở dưới. Bấm nút tròn lớn để chụp; ở chế độ Video bấm lần nữa để dừng quay. Nút <b>Chụp nét</b> giúp đóng dấu ảnh chụp bằng ứng dụng Camera gốc.</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">4</span>
+      <div>
+        <h4>Zoom &amp; lấy nét</h4>
+        <p>Chụm 2 ngón trên khung hình hoặc kéo thanh <b>Thu phóng</b> trong Cài đặt (1×–8×). Chạm vào khung hình để lấy nét đúng điểm đó. Nút <b>AF</b> bật/tắt lấy nét tự động.</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">5</span>
+      <div>
+        <h4>Ánh sáng &amp; màu sắc</h4>
+        <p>Bấm biểu tượng mặt trời bên phải khung hình để mở nhanh mục <b>Ánh sáng &amp; Màu sắc</b>. Kéo các thanh Độ sáng, Tương phản, Độ bão hòa màu, Nhiệt độ màu. Bật <b>Tự động cân bằng (Auto)</b> để máy tự chỉnh.</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">6</span>
+      <div>
+        <h4>Lưu &amp; xem lại</h4>
+        <p>Sau khi chụp, bấm <b>Lưu / Chia sẻ</b> → trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b>, hoặc bấm <b>Tải xuống</b>. Ảnh đã lưu nằm trong <b>Thư viện</b> (nút góc dưới trái).</p>
+      </div>
+    </div>
+
+    <div class="guideStep">
+      <span class="guideNum">7</span>
+      <div>
+        <h4>Cài lên iPhone</h4>
+        <p>Mở đường dẫn <b>HTTPS</b> bằng Safari → nút Chia sẻ → <b>Thêm vào MH chính</b> để dùng như app. Không mở trong Zalo/Facebook/Messenger. Đang quay video mà thoát app thì video sẽ dừng.</p>
+      </div>
+    </div>
+
+    <button id="guideStartBtn" class="btn primary big" type="button">Đã hiểu, bắt đầu chụp</button>
+    <p class="hint guideFootHint">Cần xem lại? Bấm nút <b>?</b> ở góc trên trái hoặc mở <b>Cài đặt → Hướng dẫn sử dụng</b>.</p>
+  </div>
+</div>
 
 <div id="result" class="sheet full" hidden>
   <div class="panel">
