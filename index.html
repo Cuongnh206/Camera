@@ -52,7 +52,6 @@
       <div id="zoomHud" hidden>1.0×</div>
       <div id="flash" hidden></div>
       <div id="stageTopLeft">
-        <button id="ratioBadge" class="stagePill" type="button" aria-label="Đổi tỷ lệ khung">4:3</button>
         <button id="afBtn" class="stagePill af on" type="button" aria-label="Bật/tắt lấy nét tự động" title="Lấy nét tự động (AF)" aria-pressed="true">AF</button>
         <select id="allCams" aria-label="Tất cả camera" hidden></select>
       </div>
@@ -223,15 +222,8 @@
     </div>
 
     <div class="group">
-      <h3>Camera & Độ nét</h3>
-      <label class="selRow">Tỷ lệ khung hình
-        <select data-opt="aspect">
-          <option value="4:3">4:3 (giữ đủ góc & nét nhất)</option>
-          <option value="16:9">16:9 (màn rộng)</option>
-          <option value="1:1">1:1 (vuông)</option>
-          <option value="full">Toàn màn hình</option>
-        </select>
-      </label>
+      <h3>Camera & Độ nét (khung Full cố định)</h3>
+      <p class="hint">Khung hình luôn tự lấp đầy vùng xem trước. Không còn chọn Full, 4:3, 16:9 hoặc 1:1.</p>
       <label class="selRow">Độ phân giải camera
         <select data-opt="res">
           <option value="1080">1080p (ổn định nhất)</option>
@@ -306,7 +298,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 17</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 18</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -336,14 +328,15 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v17 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v18 · Có gì mới</h3>
       <ul>
         <li><b>Chế độ 1 · Dấu ảnh</b> là mặc định mới; Chế độ 2 vẫn có thể chọn riêng.</li>
         <li><b>GPS kém chính xác:</b> báo đỏ khi sai số trên 100m, không tự in địa chỉ nhà; tọa độ luôn kèm sai số.</li>
         <li><b>Ảnh trung thực hơn:</b> giờ/ngày và địa chỉ nhập tay được đánh dấu; camera chỉ hiện tên máy, trước/sau, độ phân giải, FPS và zoom mà trình duyệt thực sự cung cấp.</li>
         <li><b>Video iPhone:</b> có xử lý màu dự phòng nếu trình duyệt không hỗ trợ bộ lọc Canvas; máy yếu có thể quay ít mượt hơn.</li>
         <li><b>Đã sửa:</b> chữ GPS không mất ở màn hình ngang, ngày 22/12/2026 ghi đúng Thứ Ba, cho phép phóng to trang.</li>
-        <li><b>Nhận diện PWA:</b> đã đổi đường dẫn icon để iPhone tải lại tên/icon DA Stamp; nếu biểu tượng cũ còn sau cập nhật, lưu ảnh rồi xóa biểu tượng cũ và thêm lại từ Safari.</li>
+        <li><b>Khung Full:</b> luôn lấp đầy vùng xem trước; đã bỏ nút và danh sách đổi tỷ lệ, vẫn giữ zoom và đổi camera.</li>
+        <li><b>Nhận diện PWA:</b> icon camera/GPS và tên DA Stamp có URL mới để iPhone nhận bản mới; nội dung app cập nhật khi mở online, không cần xóa shortcut để dùng bản cập nhật.</li>
       </ul>
     </section>
 

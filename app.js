@@ -29,8 +29,8 @@ const DEFAULT_OPTS = {
   stampPos: 'bl',
   stampBg: 'soft',
   accent: '#ffd60a',
-  aspect: '4:3',
   res: '1080',
+  stampStyle: 'split',
   sharpness: 25,
   jpegQ: '95',
   grid: false,
@@ -50,7 +50,7 @@ let optionsMigrated = false;
 // Older versions stored device mode as the implicit default; migrate that implicit state to stamp mode once.
 if (!store.get('stampModeChosen', false)) { opts.stampMode = 'stamp'; optionsMigrated = true; }
 // Device name/brand/camera details are detected from the browser now, not copied from old manual fields.
-['deviceName', 'deviceBrand', 'deviceSpec'].forEach(k => { if (k in opts) { delete opts[k]; optionsMigrated = true; } });
+['deviceName', 'deviceBrand', 'deviceSpec', 'aspect'].forEach(k => { if (k in opts) { delete opts[k]; optionsMigrated = true; } });
 if (optionsMigrated) store.set('opts', opts);
 let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
@@ -239,8 +239,6 @@ function renderLenses() {
   }
 
   $('lenses').replaceChildren(...items);
-  $('ratioBadge').textContent = opts.aspect === 'full' ? 'Full' : opts.aspect;
-  $('ratioBadge').disabled = !!recording;
   const sel = $('allCams');
   sel.hidden = cams.length < 2; sel.disabled = starting || !!recording;
   sel.replaceChildren(new Option(`Cam (${cams.length})`, ''), ...cams.map(c => new Option((c.id === activeId ? '✓ ' : '') + c.label, c.id)));
@@ -1387,13 +1385,6 @@ function contentRect() {
   const s = Math.min(vw, vh) / Math.max(vw, vh);
   return { x: Math.ceil(vw * (1 - s) / 2) + 1, y: Math.ceil(vh * (1 - s) / 2) + 1, w: Math.floor(vw * s) - 3, h: Math.floor(vh * s) - 3 };
 }
-function targetAspect(stageW, stageH) {
-  const isPort = stageH >= stageW;
-  if (opts.aspect === '4:3') return isPort ? 3 / 4 : 4 / 3;
-  if (opts.aspect === '16:9') return isPort ? 9 / 16 : 16 / 9;
-  if (opts.aspect === '1:1') return 1;
-  return stageH > 0 ? stageW / stageH : 3 / 4;
-}
 const BAR_K = 0.125;
 let frameBarCss = 0, frameVideoCssH = 0, overlayVideoPxH = 0, overlayBarPx = 0;
 function cropRect() {
@@ -1457,25 +1448,13 @@ function layout() {
   if (!sw || !sh) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
   const withBar = opts.stampMode === 'device';
-  const a = targetAspect(sw, sh);
   let fw, fhVideo, barCss = 0;
-  if (opts.aspect === 'full') {
-    if (!withBar) { fw = sw; fhVideo = sh; }
-    else if (sw <= sh) { fw = sw; barCss = Math.max(1, Math.round(sw * BAR_K)); fhVideo = Math.max(1, sh - barCss); }
-    else { fhVideo = Math.max(1, Math.round(sh / (1 + BAR_K))); fw = sw; barCss = Math.max(1, sh - fhVideo); }
-  } else if (!withBar) {
-    if (sw / sh > a) { fhVideo = sh; fw = Math.round(sh * a); }
-    else { fw = sw; fhVideo = Math.round(sw / a); }
-  } else if (a < 1) {
-    fw = Math.max(1, Math.round(Math.min(sw, sh / (1 / a + BAR_K))));
-    fhVideo = Math.max(1, Math.round(fw / a));
-    barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K));
-    while (fhVideo + barCss > sh && fw > 1) { fw--; fhVideo = Math.max(1, Math.round(fw / a)); barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K)); }
+  if (!withBar) { fw = sw; fhVideo = sh; }
+  else if (sw <= sh) {
+    fw = sw; barCss = Math.max(1, Math.round(sw * BAR_K)); fhVideo = Math.max(1, sh - barCss);
   } else {
-    fhVideo = Math.max(1, Math.floor(Math.min(sh / (1 + BAR_K), sw / a)));
-    fw = Math.max(1, Math.round(fhVideo * a));
-    barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K));
-    while ((fw > sw || fhVideo + barCss > sh) && fhVideo > 1) { fhVideo--; fw = Math.max(1, Math.round(fhVideo * a)); barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K)); }
+    fhVideo = Math.max(1, Math.round(sh / (1 + BAR_K)));
+    fw = sw; barCss = Math.max(1, sh - fhVideo);
   }
   frameBarCss = withBar ? barCss : 0;
   frameVideoCssH = fhVideo;
@@ -1878,15 +1857,15 @@ $('removeLogo').onclick = () => {
 };
 
 /* ---------- Hướng dẫn sử dụng ---------- */
-const GUIDE_VERSION = 17;
-const APP_VERSION = 17;
+const GUIDE_VERSION = 18;
+const APP_VERSION = 18;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v17: icon camera và tên mới đã được cập nhật. Nếu biểu tượng iPhone vẫn cũ, hãy lưu ảnh trước rồi xóa/cài lại từ Safari. Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v18: khung Full đã cố định, không còn nút đổi tỷ lệ. Tên/icon mới đã cập nhật; bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
@@ -2087,13 +2066,6 @@ $('clearAddrBtn').onclick = () => {
 $('refreshGpsBtn').onclick = forceRefreshGps;
 $('preciseGpsBtn').onclick = preciseLocate;
 $('gridBtn').onclick = () => { opts.grid = !opts.grid; store.set('opts', opts); syncControls(); };
-$('ratioBadge').onclick = () => {
-  if (recording) return;
-  const order = ['4:3', '16:9', '1:1', 'full'];
-  opts.aspect = order[(order.indexOf(opts.aspect) + 1) % order.length];
-  store.set('opts', opts); syncControls(); layout();
-  toast('Tỷ lệ khung: ' + (opts.aspect === 'full' ? 'Toàn màn hình' : opts.aspect));
-};
 $('resetBtn').onclick = () => {
   if (!confirm('Khôi phục toàn bộ cài đặt dấu và camera về mặc định?')) return;
   Object.assign(opts, DEFAULT_OPTS);
