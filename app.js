@@ -35,12 +35,23 @@ const DEFAULT_OPTS = {
   jpegQ: '95',
   grid: false,
   mirror: true,
-  autoSave: true
+  autoSave: true,
+  autofocus: true,
+  brightness: 100,
+  contrast: 100,
+  saturation: 100,
+  warmth: 0,
+  autoColor: true,
+  stampMode: 'device',
+  deviceName: '',
+  deviceBrand: 'DAU ANH',
+  deviceSpec: ''
 };
 
 const opts = Object.assign({}, DEFAULT_OPTS, store.get('opts', {}));
 let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
+let houseOverride = String(store.get('houseOverride', '') || '');
 let manualTime = store.get('manualTime', null); // { base: ms, pickedAt: ms, input: 'YYYY-MM-DDTHH:mm:ss' }
 let logoImg = null, logoVersion = 0;
 
@@ -48,6 +59,9 @@ let logoImg = null, logoVersion = 0;
 let mode = 'photo', facing = 'environment', stream = null, camToken = 0, ready = false, starting = false;
 let recorder = null, recording = null, capturing = false, hasAudioTrack = false, audioWarned = false;
 let digitalZoom = 1;
+const ZOOM_MAX = 8;
+let autoAdj = { bri: 1, con: 1, r: 1, g: 1, b: 1, luma: 0.5, ready: false };
+let autoSampleCanvas = null;
 
 /* ---------- Thông báo lỗi ---------- */
 let retryAction = null, errorKind = '';
@@ -125,27 +139,49 @@ function pickCam(id) {
   if (c.side) facing = c.side;
   startCamera();
 }
-async function setZoomLevel(z) {
+let zoomSeq = 0;
+async function setZoomLevel(z, { quiet = false } = {}) {
   if (recording) return;
-  const target = Math.max(0.5, Math.min(4, z));
+  const target = Math.max(0.5, Math.min(ZOOM_MAX, Number(z) || 1));
+  if (!Number.isFinite(target)) return;
+  const seq = ++zoomSeq;
   const track = stream && stream.getVideoTracks()[0];
-  if (track && zoomRange && target >= zoomRange.min && target <= zoomRange.max) {
-    try {
-      await track.applyConstraints({ advanced: [{ zoom: target }] });
-      hwZoom = target;
-      digitalZoom = 1;
-      renderLenses();
-      updateCamInfo();
-      return;
-    } catch {}
+  let hw = 1, dig = 1;
+  if (zoomRange && target >= zoomRange.min - 0.001 && target <= zoomRange.max + 0.001) {
+    hw = target; dig = 1;
+  } else if (zoomRange && target > zoomRange.max) {
+    hw = zoomRange.max; dig = target / hw;
+  } else if (target < 1) {
+    if (!quiet) toast('Camera này không hỗ trợ góc siêu rộng 0.5×.');
+    return;
+  } else {
+    hw = 1; dig = target;
   }
-  if (target < 1) return toast('Camera này không hỗ trợ góc siêu rộng 0.5×.');
-  digitalZoom = target;
+  if (track && zoomRange && Math.abs(hw - hwZoom) > 0.001) {
+    try {
+      await track.applyConstraints({ advanced: [{ zoom: hw }] });
+    } catch {
+      if (target < 1) { if (!quiet) toast('Camera này không hỗ trợ góc siêu rộng 0.5×.'); return; }
+      hw = 1; dig = target;
+      try { await track.applyConstraints({ advanced: [{ zoom: 1 }] }); } catch {}
+    }
+    if (seq !== zoomSeq || recording) return;
+  }
+  hwZoom = hw;
+  digitalZoom = Math.max(1, dig);
   renderLenses();
   updateCamInfo();
 }
 function currentZoom() {
-  return hwZoom !== 1 ? hwZoom : digitalZoom;
+  return hwZoom * digitalZoom;
+}
+function effectiveZoom() {
+  const c = cams.find(x => x.id === activeId);
+  if (c && hwZoom === 1 && digitalZoom === 1) {
+    if (c.kind === 'ultra') return 0.5;
+    if (c.kind === 'tele') return 2;
+  }
+  return currentZoom();
 }
 function renderLenses() {
   const mine = cams.filter(c => c.side === facing);
@@ -194,6 +230,14 @@ function renderLenses() {
   const sel = $('allCams');
   sel.hidden = cams.length < 2; sel.disabled = starting || !!recording;
   sel.replaceChildren(new Option(`Cam (${cams.length})`, ''), ...cams.map(c => new Option((c.id === activeId ? '✓ ' : '') + c.label, c.id)));
+  const zoomEl = $('zoom'), zoomValEl = $('zoomVal');
+  if (zoomEl) {
+    const hwMin = zoomRange && zoomRange.min < 1 ? 0.5 : 1;
+    zoomEl.min = String(hwMin);
+    const zShow = Math.max(hwMin, Math.min(ZOOM_MAX, effectiveZoom()));
+    zoomEl.value = String(Math.round(zShow * 10) / 10);
+    if (zoomValEl) zoomValEl.textContent = zShow.toFixed(1) + '×';
+  }
 }
 $('allCams').onchange = e => { if (e.target.value) pickCam(e.target.value); };
 
@@ -204,7 +248,16 @@ async function applyCameraTuning(track) {
   try { caps = track.getCapabilities() || {}; } catch { caps = {}; }
   activeCaps = caps;
   const adv = {};
-  if (Array.isArray(caps.focusMode) && caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+  if (Array.isArray(caps.focusMode)) {
+    if (opts.autofocus) {
+      if (caps.focusMode.includes('continuous')) adv.focusMode = 'continuous';
+      else if (caps.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
+    } else if (caps.focusMode.includes('manual')) {
+      adv.focusMode = 'manual';
+    } else if (caps.focusMode.includes('single-shot')) {
+      adv.focusMode = 'single-shot';
+    }
+  }
   if (Array.isArray(caps.exposureMode) && caps.exposureMode.includes('continuous')) adv.exposureMode = 'continuous';
   if (Array.isArray(caps.whiteBalanceMode) && caps.whiteBalanceMode.includes('continuous')) adv.whiteBalanceMode = 'continuous';
   if (caps.sharpness && typeof caps.sharpness.min === 'number' && typeof caps.sharpness.max === 'number') {
@@ -226,12 +279,20 @@ function stopStream() {
   if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
   stream = null; video.srcObject = null; hasAudioTrack = false;
 }
+function updateAfButton() {
+  const b = $('afBtn'); if (!b) return;
+  const on = !!opts.autofocus;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  b.title = on ? 'Lấy nét tự động (AF): BẬT' : 'Lấy nét tự động (AF): TẮT';
+}
 function updateShutter() {
   shutter.disabled = !(recording || (ready && !capturing));
   shutter.className = (mode === 'video' ? 'video' : '') + (recording ? ' recording' : '');
   $('flipBtn').disabled = starting || !!recording;
   $('hdBtn').disabled = !!recording || capturing;
   $('settingsBtn').disabled = !!recording;
+  updateAfButton();
   renderLenses();
   document.querySelectorAll('#modes button').forEach(b => {
     b.classList.toggle('on', b.dataset.mode === mode);
@@ -281,7 +342,10 @@ async function startCamera(allowAudioFallback = true) {
     const main = mainCam(facing);
     if (!camId && main && activeId && main.id !== activeId) { camId = main.id; return startCamera(allowAudioFallback); }
     zoomRange = track.getCapabilities?.().zoom || null;
-    hwZoom = 1; digitalZoom = 1;
+    let z0 = 1;
+    try { z0 = Number(track.getSettings?.().zoom); } catch {}
+    hwZoom = Number.isFinite(z0) && z0 > 0 ? z0 : 1;
+    digitalZoom = 1;
     await applyCameraTuning(track);
     if (token !== camToken) return;
     s.getTracks().forEach(t => {
@@ -291,6 +355,8 @@ async function startCamera(allowAudioFallback = true) {
     });
     ready = true; starting = false; $('loading').hidden = true; frame.style.visibility = '';
     layout(); updateShutter();
+    autoAdj.ready = false;
+    updateAutoColor(false);
   } catch (err) {
     if (token !== camToken) return;
     if (camId && err.name !== 'NotAllowedError') { camId = null; return startCamera(allowAudioFallback); }
@@ -304,13 +370,14 @@ async function startCamera(allowAudioFallback = true) {
   }
 }
 
-/* ---------- Chạm để lấy nét ---------- */
-let focusTimer = null;
+/* ---------- Chạm để lấy nét + chụm 2 ngón để zoom ---------- */
+let focusTimer = null, suppressClickUntil = 0;
 frame.addEventListener('click', async e => {
-  if (!ready || recording || e.target.closest('#stageTopLeft, #stageRail')) return;
+  if (!ready || recording || performance.now() < suppressClickUntil || e.target.closest('#stageTopLeft, #stageRail')) return;
   const rect = frame.getBoundingClientRect();
   if (!rect.width || !rect.height) return;
   const px = e.clientX - rect.left, py = e.clientY - rect.top;
+  if (frameBarCss && py > rect.height - frameBarCss) return; // bấm vào thanh thiết bị thì bỏ qua
   const ring = $('focusRing');
   ring.style.left = px + 'px'; ring.style.top = py + 'px';
   ring.hidden = false;
@@ -318,18 +385,82 @@ frame.addEventListener('click', async e => {
   clearTimeout(focusTimer); focusTimer = setTimeout(() => { ring.hidden = true; }, 1100);
   const track = stream && stream.getVideoTracks()[0];
   if (!track || !activeCaps) return;
+  const videoH = Math.max(1, rect.height - (frameBarCss || 0));
   const nx = Math.max(0, Math.min(1, px / rect.width));
-  const ny = Math.max(0, Math.min(1, py / rect.height));
+  const ny = Math.max(0, Math.min(1, py / videoH));
   const adv = {};
   if (activeCaps.pointsOfInterest) adv.pointsOfInterest = [{ x: nx, y: ny }];
   if (Array.isArray(activeCaps.focusMode) && activeCaps.focusMode.includes('single-shot')) adv.focusMode = 'single-shot';
   if (Object.keys(adv).length) {
     try { await track.applyConstraints({ advanced: [adv] }); } catch {}
-    if (Array.isArray(activeCaps.focusMode) && activeCaps.focusMode.includes('continuous')) {
-      setTimeout(() => { track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); }, 900);
+    if (opts.autofocus && Array.isArray(activeCaps.focusMode) && activeCaps.focusMode.includes('continuous')) {
+      setTimeout(() => { if (opts.autofocus) track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}); }, 900);
     }
   }
 });
+
+const pinchState = { active: false, startDist: 1, startZoom: 1, moved: false, lastSent: 0 };
+const pinchPointers = new Map();
+let zoomHudTimer = null;
+function zoomHudText() { return effectiveZoom().toFixed(1) + '×'; }
+function showZoomHud(z) {
+  const hud = $('zoomHud'); if (!hud) return;
+  hud.textContent = (Number.isFinite(z) ? z : effectiveZoom()).toFixed(1) + '×';
+  hud.hidden = false;
+  clearTimeout(zoomHudTimer);
+  zoomHudTimer = setTimeout(() => { hud.hidden = true; }, 1100);
+}
+function pinchDist() {
+  const p = [...pinchPointers.values()];
+  return Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+}
+function pinchMinZoom() { return zoomRange && zoomRange.min < 1 ? 0.5 : 1; }
+frame.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !ready || recording) return;
+  pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinchPointers.size === 2) {
+    pinchState.active = true;
+    pinchState.moved = false;
+    pinchState.startDist = Math.max(1, pinchDist());
+    pinchState.startZoom = currentZoom();
+    pinchState.lastSent = 0;
+    try { frame.setPointerCapture(e.pointerId); } catch {}
+  }
+});
+frame.addEventListener('pointermove', e => {
+  if (!pinchPointers.has(e.pointerId)) return;
+  pinchPointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (!pinchState.active || pinchPointers.size < 2) return;
+  const ratio = pinchDist() / pinchState.startDist;
+  if (Math.abs(ratio - 1) > 0.035) pinchState.moved = true;
+  if (!pinchState.moved) return;
+  const target = Math.max(pinchMinZoom(), Math.min(ZOOM_MAX, pinchState.startZoom * ratio));
+  const now = performance.now();
+  if (now - pinchState.lastSent < 45) return;
+  pinchState.lastSent = now;
+  showZoomHud(target);
+  setZoomLevel(target, { quiet: true }).then(showZoomHud);
+});
+function endPinchPointer(e) {
+  if (!pinchPointers.has(e.pointerId)) return;
+  pinchPointers.delete(e.pointerId);
+  if (pinchState.active && pinchPointers.size < 2) {
+    pinchState.active = false;
+    if (pinchState.moved) suppressClickUntil = performance.now() + 380;
+    if (pinchState.moved) showZoomHud();
+  }
+}
+frame.addEventListener('pointerup', endPinchPointer);
+frame.addEventListener('pointercancel', endPinchPointer);
+frame.addEventListener('wheel', e => {
+  if (!ready || recording) return;
+  e.preventDefault();
+  const cur = effectiveZoom();
+  const step = cur < 2 ? 0.25 : cur < 4 ? 0.5 : 1;
+  const target = Math.max(pinchMinZoom(), Math.min(ZOOM_MAX, cur + (e.deltaY < 0 ? step : -step)));
+  showZoomHud(target);
+  setZoomLevel(target, { quiet: true }).then(showZoomHud);
+}, { passive: false });
 
 /* ---------- GPS + địa chỉ (nhà, xã, tỉnh) ---------- */
 let pos = null, watchId = null, gpsBlocked = false;
@@ -345,24 +476,92 @@ function distance(a, b) {
 }
 function setGps(text, cls) { $('gpsText').textContent = text; $('gpsDot').className = cls || ''; }
 
-function startGps() {
+let preciseTask = null;
+function clearPreciseTimers(task) {
+  if (!task) return;
+  clearTimeout(task.timer);
+  if (task.settle) clearTimeout(task.settle);
+}
+function setPreciseBusy(busy) {
+  const b = $('preciseGpsBtn');
+  if (!b) return;
+  b.disabled = busy;
+  b.textContent = busy ? 'Đang lấy vị trí chính xác…' : 'Lấy vị trí chính xác';
+}
+function applyGpsFix(fix) {
+  pos = fix;
+  gpsBlocked = false; hideError('gps');
+  setGps('GPS ±' + Math.round(pos.acc) + 'm', 'ok');
+  reverseGeocode();
+}
+function finishPrecise() {
+  if (!preciseTask) return;
+  const task = preciseTask; preciseTask = null; clearPreciseTimers(task); setPreciseBusy(false);
+  if (task.best) {
+    pos = task.best; gpsBlocked = false; hideError('gps');
+    setGps('GPS chính xác ±' + Math.round(pos.acc) + 'm', 'ok');
+    geoNext = 0; geoFailed = false; addressAt = null;
+    reverseGeocode(true);
+    toast(`Đã lấy vị trí chính xác ±${Math.round(pos.acc)}m`);
+  } else {
+    setGps(pos ? ('GPS ±' + Math.round(pos.acc) + 'm') : 'Chưa có tín hiệu GPS', pos ? 'ok' : 'bad');
+    toast('Chưa lấy được vị trí chính xác. Hãy thử lại ở nơi thoáng hơn.');
+  }
+  updateGpsParsedInfo();
+}
+function finishPreciseTimeout() {
+  if (!preciseTask) return;
+  finishPrecise();
+}
+function preciseLocate() {
+  if (!navigator.geolocation) { toast('Thiết bị không hỗ trợ định vị.'); return; }
+  if (gpsBlocked) return gpsDenied();
+  if (preciseTask) { toast('Đang lấy vị trí chính xác, chờ chút…'); return; }
+  preciseTask = { best: null, samples: 0, timer: setTimeout(finishPreciseTimeout, 12000), settle: null };
+  setPreciseBusy(true);
+  geoNext = 0; geoFailed = false; addressAt = null;
+  startGps(true);
+  setGps('Đang định vị chính xác…', '');
+  toast('Đang lấy vị trí chính xác (GPS độ chính xác cao)…');
+}
+function startGps(fresh = false) {
   if (!navigator.geolocation) { setGps('Không có GPS', 'bad'); return; }
   if (watchId !== null) navigator.geolocation.clearWatch(watchId);
-  setGps('Đang tìm GPS…');
+  setGps(preciseTask ? 'Đang định vị chính xác…' : 'Đang tìm GPS…');
   watchId = navigator.geolocation.watchPosition(p => {
-    pos = { lat: p.coords.latitude, lon: p.coords.longitude, acc: p.coords.accuracy, at: Date.now() };
-    gpsBlocked = false; hideError('gps');
-    setGps('GPS ±' + Math.round(pos.acc) + 'm', 'ok');
-    reverseGeocode();
+    const fix = { lat: p.coords.latitude, lon: p.coords.longitude, acc: Math.max(0, Number(p.coords.accuracy) || 0), at: Date.now() };
+    if (preciseTask) {
+      const task = preciseTask;
+      task.samples++;
+      if (!task.best || fix.acc < task.best.acc) task.best = fix;
+      setGps('Định vị chính xác… ±' + Math.round(task.best.acc) + 'm', 'ok');
+      // Chốt khi đã đủ tốt; nếu chưa tới 5m thì chờ thêm 1.8s xem có mẫu tốt hơn.
+      if (task.best.acc <= 5 || (task.best.acc <= 20 && task.samples >= 2) || task.samples >= 6) { finishPrecise(); return; }
+      if (task.best.acc <= 15 && !task.settle) task.settle = setTimeout(finishPrecise, 1800);
+      return;
+    }
+    applyGpsFix(fix);
   }, err => {
     if (err.code === 1) {
+      if (preciseTask) {
+        const t = preciseTask; preciseTask = null; clearPreciseTimers(t); setPreciseBusy(false);
+        if (t.best) pos = t.best;
+      }
       gpsBlocked = true;
-      pos = null; addrObj = null; addressAt = null;
+      if (!pos) { addrObj = null; addressAt = null; }
       setGps('GPS bị tắt', 'bad');
       updateGpsParsedInfo();
       gpsDenied();
+    } else if (preciseTask) {
+      if (preciseTask.best) finishPrecise();
+      else {
+        const t = preciseTask; preciseTask = null; clearPreciseTimers(t); setPreciseBusy(false);
+        pos = null; updateGpsParsedInfo();
+        setGps('Chưa lấy được vị trí chính xác', 'bad');
+        toast('Chưa lấy được vị trí chính xác. Hãy bật GPS/định vị chính xác và thử lại ở nơi thoáng hơn.');
+      }
     } else if (!pos) setGps('Chưa có tín hiệu', 'bad');
-  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+  }, { enableHighAccuracy: true, maximumAge: fresh ? 0 : 5000, timeout: 20000 });
 }
 function gpsDenied() {
   if (errorKind === 'cam') return;
@@ -433,16 +632,19 @@ function fmtUnit(s, shorten) {
 function updateGpsParsedInfo() {
   const el = $('gpsParsedInfo');
   if (!el) return;
+  const acc = pos ? ` (GPS ±${Math.round(pos.acc)}m${preciseTask ? ', đang lấy chính xác…' : ''})` : '';
   if (addrOverride.trim()) {
-    el.textContent = 'Đang dùng địa chỉ tự nhập: ' + addrOverride.trim();
+    el.textContent = 'Đang dùng địa chỉ tự nhập: ' + addrOverride.trim() + acc;
   } else if (addrObj) {
     const parts = [];
-    if (addrObj.house) parts.push('Nhà: ' + addrObj.house);
+    if (houseOverride.trim()) parts.push('Nhà (tự nhập): ' + houseOverride.trim());
+    else if (addrObj.house) parts.push('Nhà: ' + addrObj.house);
     if (addrObj.ward) parts.push('Xã/P: ' + addrObj.ward);
     if (addrObj.province) parts.push('Tỉnh/TP: ' + addrObj.province);
-    el.textContent = parts.length ? 'GPS nhận diện → ' + parts.join(' | ') : '';
+    el.textContent = (parts.length ? 'GPS nhận diện → ' + parts.join(' | ') : '') + acc;
   } else if (pos) {
-    el.textContent = geoFailed ? 'Chưa lấy được địa chỉ (kiểm tra mạng hoặc tự nhập ở trên).' : 'Đang tra cứu địa chỉ từ GPS…';
+    const custom = houseOverride.trim() ? 'Nhà (tự nhập): ' + houseOverride.trim() + ' · ' : '';
+    el.textContent = (geoFailed ? custom + 'Chưa lấy được địa chỉ (kiểm tra mạng hoặc tự nhập ở trên).' : custom + 'Đang tra cứu địa chỉ từ GPS…') + acc;
   } else {
     el.textContent = 'Chưa có tín hiệu GPS.';
   }
@@ -534,12 +736,15 @@ function formatAddrLines(live) {
   if (manual) {
     return { lines: manual.split(/\n+/).map(s => s.trim()).filter(Boolean), osm: false };
   }
+  const customHouse = houseOverride.trim();
   const fresh = pos && addrObj && addressAt && distance(addressAt, pos) < 150;
   if (!fresh) {
+    if (customHouse && opts.addrHouse) return { lines: [fmtUnit(customHouse, opts.addrShort)], osm: false };
     if (live && pos) return { lines: [geoFailed ? 'Chưa lấy được địa chỉ (kiểm tra mạng)' : 'Đang xác định địa chỉ…'], osm: false };
     return { lines: [], osm: false };
   }
-  const house = opts.addrHouse ? fmtUnit(addrObj.house, opts.addrShort) : '';
+  const parsedHouse = opts.addrHouse ? fmtUnit(addrObj.house, opts.addrShort) : '';
+  const house = opts.addrHouse ? (customHouse ? fmtUnit(customHouse, opts.addrShort) : parsedHouse) : '';
   const ward = opts.addrWard ? fmtUnit(addrObj.ward, opts.addrShort) : '';
   const province = opts.addrProvince ? fmtUnit(addrObj.province, opts.addrShort) : '';
   const lines = [];
@@ -551,13 +756,283 @@ function formatAddrLines(live) {
     const one = [house, ward, province].filter(Boolean).join(', ');
     if (one) lines.push(one);
   }
-  if (!lines.length && addrObj.raw) lines.push(fmtUnit(addrObj.raw, opts.addrShort));
+  const parsedAny = !!(addrObj.house || addrObj.ward || addrObj.province);
+  if (!lines.length && !parsedAny && addrObj.raw && (opts.addrHouse || opts.addrWard || opts.addrProvince)) {
+    lines.push(fmtUnit(addrObj.raw, opts.addrShort));
+  }
   return { lines, osm: lines.length > 0 };
 }
 function formatCoords() {
   if (!opts.coords || !pos) return '';
   if (opts.coordFmt === 'dec') return `Tọa độ: ${pos.lat.toFixed(6)}, ${pos.lon.toFixed(6)}`;
   return `Tọa độ: ${Math.abs(pos.lat).toFixed(6)}°${pos.lat >= 0 ? 'B' : 'N'}, ${Math.abs(pos.lon).toFixed(6)}°${pos.lon >= 0 ? 'Đ' : 'T'}`;
+}
+
+/* ---------- Thiết bị, thông số máy ảnh & thanh thiết bị/thời gian ---------- */
+function clampNum(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
+function numOpt(v, d) { const n = Number(v); return Number.isFinite(n) ? n : d; }
+function autoDeviceName() {
+  const ua = navigator.userAgent || '';
+  const m = ua.match(/Android\s+[\d.]+;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+  if (m && m[1]) return m[1].replace(/\s+Build.*/i, '').trim();
+  if (/iPhone/i.test(ua)) return 'iPhone';
+  if (/iPad/i.test(ua)) return 'iPad';
+  if (/Macintosh/i.test(ua)) return 'MacBook';
+  if (/Windows/i.test(ua)) return 'Windows PC';
+  if (/Linux/i.test(ua)) return 'Linux';
+  return 'Thiết bị';
+}
+function detectDeviceName() {
+  const custom = String(opts.deviceName || '').trim();
+  return custom || autoDeviceName();
+}
+function updateDeviceHint() {
+  const h = $('deviceDetectedHint');
+  if (!h) return;
+  const custom = String(opts.deviceName || '').trim();
+  h.textContent = custom
+    ? `Tên đang hiển thị: ${custom} (bạn tự nhập)`
+    : `Máy đang dùng: ${autoDeviceName()} (tự động lấy tên máy của bạn)`;
+}
+const ISO_VALUES = [50, 100, 160, 200, 320, 400, 640, 800, 1250, 1600, 3200, 6400];
+function autoIso() {
+  const luma = clampNum(numOpt(autoAdj.luma, 0.5), 0.02, 0.95);
+  const want = 100 * Math.pow(2, Math.max(0, Math.min(6, (0.5 - luma) * 5)));
+  return ISO_VALUES.reduce((a, b) => Math.abs(b - want) < Math.abs(a - want) ? b : a, 100);
+}
+function activeLensKind() {
+  const c = cams.find(x => x.id === activeId);
+  return c ? c.kind : 'wide';
+}
+function cameraSpecText() {
+  const custom = String(opts.deviceSpec || '').trim();
+  if (custom) return custom;
+  const kind = activeLensKind();
+  const focal = Math.max(8, Math.round(24 * effectiveZoom()));
+  const aperture = kind === 'ultra' ? '2.2' : kind === 'tele' ? '2.8' : '1.8';
+  const shutter = mode === 'video' ? '1/50s' : '1/100s';
+  return `${focal}mm f/${aperture} ${shutter} ISO${autoIso()}`;
+}
+
+/* ---------- Ánh sáng & màu sắc (thủ công + tự động) ---------- */
+function colorParams() {
+  const b = clampNum(numOpt(opts.brightness, 100) / 100, 0.2, 2);
+  const c = clampNum(numOpt(opts.contrast, 100) / 100, 0.2, 2);
+  const s = clampNum(numOpt(opts.saturation, 100) / 100, 0, 2.5);
+  const w = clampNum(numOpt(opts.warmth, 0) / 50, -1, 1);
+  const a = opts.autoColor ? autoAdj : { bri: 1, con: 1, r: 1, g: 1, b: 1 };
+  return {
+    bri: b * a.bri,
+    con: c * a.con,
+    sat: s,
+    r: (1 + w * 0.2) * a.r,
+    g: a.g,
+    b: (1 - w * 0.2) * a.b
+  };
+}
+function previewFilterCSS() {
+  const p = colorParams();
+  const parts = [];
+  if (Math.abs(p.bri - 1) > 0.003) parts.push(`brightness(${p.bri.toFixed(3)})`);
+  if (Math.abs(p.con - 1) > 0.003) parts.push(`contrast(${p.con.toFixed(3)})`);
+  if (Math.abs(p.sat - 1) > 0.003) parts.push(`saturate(${p.sat.toFixed(3)})`);
+  return parts.length ? parts.join(' ') : 'none';
+}
+function tintInfo() {
+  const p = colorParams();
+  const balance = (p.r - p.b) / 2;
+  return { color: balance > 0 ? 'rgb(255, 138, 36)' : 'rgb(56, 132, 255)', alpha: Math.min(0.6, Math.abs(balance) * 2.8) };
+}
+function updatePreviewLook() {
+  if (view) view.style.filter = previewFilterCSS();
+  const tint = $('tint');
+  if (!tint) return;
+  const t = tintInfo();
+  if (t.alpha < 0.01) { tint.style.opacity = '0'; }
+  else { tint.style.background = t.color; tint.style.opacity = t.alpha.toFixed(3); }
+}
+function computeAutoStats(source, sw, sh) {
+  if (!source || !sw || !sh) return null;
+  try {
+    const W = 128, H = Math.max(1, Math.round(128 * sh / sw));
+    if (!autoSampleCanvas) autoSampleCanvas = document.createElement('canvas');
+    if (autoSampleCanvas.width !== W || autoSampleCanvas.height !== H) { autoSampleCanvas.width = W; autoSampleCanvas.height = H; }
+    const c = autoSampleCanvas.getContext('2d', { willReadFrequently: true });
+    if (!c) return null;
+    c.drawImage(source, 0, 0, sw, sh, 0, 0, W, H);
+    const px = c.getImageData(0, 0, W, H).data;
+    const total = W * H;
+    const hist = new Uint32Array(256);
+    let sumY = 0, sumR = 0, sumG = 0, sumB = 0, n = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2];
+      const y = 0.299 * r + 0.587 * g + 0.114 * b;
+      hist[Math.max(0, Math.min(255, Math.round(y)))]++;
+      sumY += y;
+      if (y > 24 && y < 232) { sumR += r; sumG += g; sumB += b; n++; }
+    }
+    const meanL = sumY / total / 255;
+    let acc = 0, p2 = 0, p98 = 255, gotLo = false;
+    const loNeed = total * 0.02, hiNeed = total * 0.98;
+    for (let i = 0; i < 256; i++) {
+      acc += hist[i];
+      if (!gotLo && acc >= loNeed) { p2 = i; gotLo = true; }
+      if (acc >= hiNeed) { p98 = i; break; }
+    }
+    const span = Math.max(0.08, (p98 - p2) / 255);
+    const bri = clampNum(0.46 / Math.max(0.12, meanL), 0.86, 1.30);
+    const con = clampNum(0.9 / Math.max(0.35, span), 0.9, 1.28);
+    let r = 1, g = 1, b = 1;
+    if (n > 0) {
+      const mr = sumR / n, mg = sumG / n, mb = sumB / n;
+      const gray = (mr + mg + mb) / 3;
+      if (gray > 8) {
+        r = clampNum(gray / Math.max(8, mr), 0.95, 1.05);
+        g = clampNum(gray / Math.max(8, mg), 0.95, 1.05);
+        b = clampNum(gray / Math.max(8, mb), 0.95, 1.05);
+        const avg = (r + g + b) / 3;
+        if (avg > 0) { r /= avg; g /= avg; b /= avg; }
+      }
+    }
+    return { bri, con, r, g, b, luma: meanL };
+  } catch { return null; }
+}
+function updateAutoColor(smooth = true) {
+  if (!video.videoWidth) return;
+  const st = computeAutoStats(video, video.videoWidth, video.videoHeight);
+  if (!st) return;
+  if (opts.autoColor) {
+    if (smooth) {
+      const k = 0.35;
+      autoAdj = {
+        bri: autoAdj.bri * (1 - k) + st.bri * k,
+        con: autoAdj.con * (1 - k) + st.con * k,
+        r: autoAdj.r * (1 - k) + st.r * k,
+        g: autoAdj.g * (1 - k) + st.g * k,
+        b: autoAdj.b * (1 - k) + st.b * k,
+        luma: autoAdj.luma * (1 - k) + st.luma * k,
+        ready: true
+      };
+    } else autoAdj = Object.assign({}, st, { ready: true });
+  } else {
+    autoAdj = Object.assign({}, autoAdj, { luma: smooth ? autoAdj.luma * 0.7 + st.luma * 0.3 : st.luma });
+  }
+  updatePreviewLook();
+}
+setInterval(() => updateAutoColor(true), 1000);
+
+function applyColorToCanvas(ctx, w, h, params = colorParams()) {
+  const p = params;
+  if (Math.abs(p.bri - 1) < 0.003 && Math.abs(p.con - 1) < 0.003 && Math.abs(p.sat - 1) < 0.003 &&
+      Math.abs(p.r - 1) < 0.003 && Math.abs(p.g - 1) < 0.003 && Math.abs(p.b - 1) < 0.003) return;
+  if (w < 2 || h < 2) return;
+  try {
+    const img = ctx.getImageData(0, 0, w, h), d = img.data;
+    const lutR = new Uint8ClampedArray(256), lutG = new Uint8ClampedArray(256), lutB = new Uint8ClampedArray(256);
+    const br = p.bri, ct = p.con;
+    for (let i = 0; i < 256; i++) {
+      lutR[i] = ((i * p.r * br - 128) * ct + 128);
+      lutG[i] = ((i * p.g * br - 128) * ct + 128);
+      lutB[i] = ((i * p.b * br - 128) * ct + 128);
+    }
+    const sat = p.sat;
+    if (Math.abs(sat - 1) < 0.003) {
+      for (let i = 0; i < d.length; i += 4) {
+        d[i] = lutR[d[i]]; d[i + 1] = lutG[d[i + 1]]; d[i + 2] = lutB[d[i + 2]];
+      }
+    } else {
+      for (let i = 0; i < d.length; i += 4) {
+        const r = lutR[d[i]], g = lutG[d[i + 1]], bl = lutB[d[i + 2]];
+        const y = 0.299 * r + 0.587 * g + 0.114 * bl;
+        d[i] = y + (r - y) * sat;
+        d[i + 1] = y + (g - y) * sat;
+        d[i + 2] = y + (bl - y) * sat;
+      }
+    }
+    ctx.putImageData(img, 0, 0);
+  } catch {}
+}
+
+function spacedCapsWidth(ctx, text, spacing) {
+  let w = 0;
+  for (const ch of text) w += ctx.measureText(ch).width + spacing;
+  return Math.max(0, w - spacing);
+}
+function drawSpacedCaps(ctx, text, x, y, spacing) {
+  let cx = x;
+  for (const ch of text) {
+    ctx.fillText(ch, cx, y);
+    cx += ctx.measureText(ch).width + spacing;
+  }
+}
+function drawDeviceBar(ctx, w, barH, y, data) {
+  const bar = data && data.bar;
+  if (!bar || !(barH > 6) || !(w > 20)) return;
+  ctx.save();
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, y, w, barH);
+  ctx.fillStyle = 'rgba(0,0,0,.07)';
+  ctx.fillRect(0, y, w, Math.max(1, barH * 0.012));
+  const padX = Math.max(barH * 0.5, w * 0.045);
+  const leftX = padX, rightX = w - padX, rightW = w * 0.46;
+  const leftW = Math.max(w * 0.28, w - padX * 2 - rightW - barH * 0.18);
+  const sans = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  // Trái: tên thiết bị + giờ ngày
+  const name = String(bar.name || '');
+  const nameBase = barH * 0.25;
+  let ns = nameBase;
+  while (ns > nameBase * 0.55) {
+    ctx.font = `700 ${ns}px ${sans}`;
+    if (ctx.measureText(name).width <= leftW) break;
+    ns -= nameBase * 0.04;
+  }
+  ctx.font = `700 ${ns}px ${sans}`;
+  ctx.fillStyle = '#111111';
+  ctx.fillText(name, leftX, y + barH * 0.46, leftW);
+  const clock = [bar.time, bar.date].filter(Boolean).join('  ·  ');
+  if (clock) {
+    ctx.font = `500 ${barH * 0.145}px ${sans}`;
+    ctx.fillStyle = '#444446';
+    ctx.fillText(clock, leftX, y + barH * 0.78, leftW);
+  }
+  // Phải: thương hiệu + thông số (giống ảnh mẫu)
+  const brand = String(bar.brand || '').trim();
+  const spec = String(bar.spec || '').trim();
+  if (brand) {
+    const spaced = [...brand.toUpperCase()].join(' ');
+    const bBase = barH * 0.215, spacingRatio = 0.055;
+    const serif = 'Georgia, "Times New Roman", serif';
+    let bs = bBase;
+    while (bs > bBase * 0.55) {
+      ctx.font = `italic 600 ${bs}px ${serif}`;
+      if (spacedCapsWidth(ctx, spaced, bs * spacingRatio) <= rightW) break;
+      bs -= bBase * 0.04;
+    }
+    ctx.font = `italic 600 ${bs}px ${serif}`;
+    ctx.fillStyle = '#111111';
+    const bWidth = spacedCapsWidth(ctx, spaced, bs * spacingRatio);
+    drawSpacedCaps(ctx, spaced, rightX - bWidth, y + barH * 0.44, bs * spacingRatio);
+  }
+  if (spec) {
+    const specBase = barH * 0.155;
+    const dotR = Math.max(1.5, barH * 0.042), gap = barH * 0.055;
+    const textMax = rightW - dotR * 2 - gap;
+    let ss = specBase;
+    while (ss > specBase * 0.6) {
+      ctx.font = `600 ${ss}px ${sans}`;
+      if (ctx.measureText(spec).width <= textMax) break;
+      ss -= specBase * 0.04;
+    }
+    ctx.font = `600 ${ss}px ${sans}`;
+    const sw = ctx.measureText(spec).width;
+    const startX = rightX - (sw + dotR * 2 + gap);
+    ctx.fillStyle = '#ff6a00';
+    ctx.beginPath(); ctx.arc(startX + dotR, y + barH * 0.72, dotR, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#1c1c1e';
+    ctx.fillText(spec, startX + dotR * 2 + gap, y + barH * 0.76, textMax);
+  }
+  ctx.restore();
 }
 
 function stampData(live) {
@@ -580,7 +1055,14 @@ function stampData(live) {
     accent: opts.accent,
     scale: Number(opts.stampScale) || 100,
     logoSize: opts.logoSize,
-    logo: opts.logo && logoImg ? logoVersion : 0
+    logo: opts.logo && logoImg ? logoVersion : 0,
+    bar: opts.stampMode === 'device' ? {
+      name: detectDeviceName(),
+      brand: String(opts.deviceBrand || ''),
+      spec: cameraSpecText(),
+      time: formatTimeStr(d),
+      date: dp.date
+    } : null
   };
 }
 
@@ -843,9 +1325,12 @@ function targetAspect(stageW, stageH) {
   if (opts.aspect === '1:1') return 1;
   return stageH > 0 ? stageW / stageH : 3 / 4;
 }
+const BAR_K = 0.125;
+let frameBarCss = 0, frameVideoCssH = 0, overlayVideoPxH = 0, overlayBarPx = 0;
 function cropRect() {
   const r = contentRect();
-  const fw = Math.max(1, frame.clientWidth || r.w), fh = Math.max(1, frame.clientHeight || r.h);
+  const fw = Math.max(1, frame.clientWidth || r.w);
+  const fh = Math.max(1, frameVideoCssH || (frame.clientHeight - frameBarCss) || frame.clientHeight || r.h);
   const a = fw / fh;
   let w = r.w / r.h > a ? Math.round(r.h * a) : r.w;
   let h = r.w / r.h > a ? r.h : Math.round(r.w / a);
@@ -896,22 +1381,50 @@ function updateCamInfo() {
   if (!video.videoWidth) return;
   const r = contentRect(), c = cropRect();
   const focusInfo = Array.isArray(activeCaps.focusMode) && activeCaps.focusMode.length ? `, nét: ${activeCaps.focusMode[0]}` : '';
-  $('camInfo').textContent = `Camera ${video.videoWidth}×${video.videoHeight} | vùng ảnh ${r.w}×${r.h} | ảnh chụp ${c.w}×${c.h} | zoom ${currentZoom().toFixed(1)}× | sharpen ${opts.sharpness}%${focusInfo}`;
+  $('camInfo').textContent = `Camera ${video.videoWidth}×${video.videoHeight} | vùng ảnh ${r.w}×${r.h} | ảnh chụp ${c.w}×${c.h} | zoom ${effectiveZoom().toFixed(1)}× | sharpen ${opts.sharpness}%${focusInfo}`;
 }
 function layout() {
   const sw = stage.clientWidth, sh = stage.clientHeight;
   if (!sw || !sh) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  let fw = sw, fh = sh;
-  if (opts.aspect !== 'full') {
-    const a = targetAspect(sw, sh);
-    if (sw / sh > a) { fh = sh; fw = Math.round(sh * a); }
-    else { fw = sw; fh = Math.round(sw / a); }
+  const withBar = opts.stampMode === 'device';
+  const a = targetAspect(sw, sh);
+  let fw, fhVideo, barCss = 0;
+  if (opts.aspect === 'full') {
+    if (!withBar) { fw = sw; fhVideo = sh; }
+    else if (sw <= sh) { fw = sw; barCss = Math.max(1, Math.round(sw * BAR_K)); fhVideo = Math.max(1, sh - barCss); }
+    else { fhVideo = Math.max(1, Math.round(sh / (1 + BAR_K))); fw = sw; barCss = Math.max(1, sh - fhVideo); }
+  } else if (!withBar) {
+    if (sw / sh > a) { fhVideo = sh; fw = Math.round(sh * a); }
+    else { fw = sw; fhVideo = Math.round(sw / a); }
+  } else if (a < 1) {
+    fw = Math.max(1, Math.round(Math.min(sw, sh / (1 / a + BAR_K))));
+    fhVideo = Math.max(1, Math.round(fw / a));
+    barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K));
+    while (fhVideo + barCss > sh && fw > 1) { fw--; fhVideo = Math.max(1, Math.round(fw / a)); barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K)); }
+  } else {
+    fhVideo = Math.max(1, Math.floor(Math.min(sh / (1 + BAR_K), sw / a)));
+    fw = Math.max(1, Math.round(fhVideo * a));
+    barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K));
+    while ((fw > sw || fhVideo + barCss > sh) && fhVideo > 1) { fhVideo--; fw = Math.max(1, Math.round(fhVideo * a)); barCss = Math.max(1, Math.round(Math.min(fw, fhVideo) * BAR_K)); }
   }
-  frame.style.width = fw + 'px'; frame.style.height = fh + 'px';
-  overlay.width = Math.round(fw * dpr); overlay.height = Math.round(fh * dpr);
+  frameBarCss = withBar ? barCss : 0;
+  frameVideoCssH = fhVideo;
+  const totalH = fhVideo + frameBarCss;
+  frame.style.width = fw + 'px'; frame.style.height = totalH + 'px';
+  overlay.width = Math.max(1, Math.round(fw * dpr));
+  overlay.height = Math.max(1, Math.round(totalH * dpr));
+  overlayBarPx = Math.round(frameBarCss * dpr);
+  overlayVideoPxH = Math.max(1, overlay.height - overlayBarPx);
   view.width = overlay.width; view.height = overlay.height;
+  const tintEl = $('tint');
+  if (tintEl) tintEl.style.height = fhVideo + 'px';
+  const gapX = Math.max(0, (sw - fw) / 2), gapY = Math.max(0, (sh - totalH) / 2);
+  const tl = $('stageTopLeft'), rail = $('stageRail');
+  if (tl) { tl.style.left = Math.round(gapX + 10) + 'px'; tl.style.top = Math.round(gapY + 10) + 'px'; }
+  if (rail) { rail.style.right = Math.round(gapX + 10) + 'px'; rail.style.bottom = Math.round(gapY + frameBarCss + 12) + 'px'; }
   updateCamInfo();
+  updatePreviewLook();
   lastKey = ''; renderPreview();
 }
 let lastVideoTime = -1, lastDrawCam = '';
@@ -921,7 +1434,7 @@ function paintView() {
     if (video.currentTime !== lastVideoTime || key !== lastDrawCam) {
       lastVideoTime = video.currentTime;
       lastDrawCam = key;
-      drawVideo(viewCtx, view.width, view.height, facing === 'user' && opts.mirror);
+      drawVideo(viewCtx, view.width, overlayVideoPxH, facing === 'user' && opts.mirror);
     }
   }
   requestAnimationFrame(paintView);
@@ -934,7 +1447,8 @@ function renderPreview() {
   lastKey = key;
   const ctx = overlay.getContext('2d');
   ctx.clearRect(0, 0, overlay.width, overlay.height);
-  drawStamp(ctx, overlay.width, overlay.height, data);
+  if (!data.bar) drawStamp(ctx, overlay.width, overlayVideoPxH, data);
+  if (overlayBarPx > 0 && data.bar) drawDeviceBar(ctx, overlay.width, overlayBarPx, overlayVideoPxH, data);
 }
 setInterval(renderPreview, 200);
 new ResizeObserver(layout).observe(stage);
@@ -951,6 +1465,18 @@ function flashShutter() {
   el.hidden = false; el.style.opacity = '0.68';
   requestAnimationFrame(() => { el.style.opacity = '0'; setTimeout(() => { el.hidden = true; }, 170); });
 }
+function appendDeviceBar(photoCanvas, data) {
+  if (!data || !data.bar) return photoCanvas;
+  const W = photoCanvas.width, H = photoCanvas.height;
+  const barH = Math.max(1, Math.round(Math.min(W, H) * BAR_K));
+  const out = document.createElement('canvas');
+  out.width = W; out.height = H + barH;
+  const octx = out.getContext('2d');
+  octx.fillStyle = '#ffffff'; octx.fillRect(0, 0, W, H + barH);
+  octx.drawImage(photoCanvas, 0, 0);
+  drawDeviceBar(octx, W, barH, H, data);
+  return out;
+}
 function takePhoto() {
   if (!ready || capturing || !video.videoWidth) return;
   capturing = true; updateShutter(); flashShutter();
@@ -962,12 +1488,18 @@ function takePhoto() {
   c.height = Math.max(1, Math.round(crop.h * k));
   const ctx = c.getContext('2d');
   drawVideo(ctx, c.width, c.height, facing === 'user' && opts.mirror);
+  const st = computeAutoStats(c, c.width, c.height);
+  if (st) autoAdj = Object.assign({}, st, { ready: true });
+  applyColorToCanvas(ctx, c.width, c.height);
   if (Number(opts.sharpness) > 0) applySharpen(ctx, c.width, c.height, opts.sharpness);
-  drawStamp(ctx, c.width, c.height, stampData(false));
+  const data = stampData(false);
+  if (!data.bar) drawStamp(ctx, c.width, c.height, data);
+  const out = appendDeviceBar(c, data);
   const q = Math.max(0.7, Math.min(0.99, (Number(opts.jpegQ) || 95) / 100));
   const name = stampName('jpg');
-  c.toBlob(blob => {
+  out.toBlob(blob => {
     c.width = c.height = 0;
+    if (out !== c) out.width = out.height = 0;
     capturing = false; updateShutter();
     if (!blob || blob.size < 100) return toast('Không tạo được ảnh, hãy thử lại.');
     showResult(new File([blob], name, { type: 'image/jpeg' }));
@@ -980,7 +1512,7 @@ $('hdInput').onchange = async e => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   if (file.lastModified > 0 && Date.now() - file.lastModified > 180000) return toast('Chỉ đóng dấu ảnh vừa chụp.');
-  const data = stampData(false), url = URL.createObjectURL(file);
+  const url = URL.createObjectURL(file);
   toast('Đang đóng dấu ảnh nét…');
   try {
     const img = new Image(); img.src = url; await img.decode();
@@ -990,11 +1522,17 @@ $('hdInput').onchange = async e => {
     const ctx = c.getContext('2d');
     ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, 0, 0, c.width, c.height);
+    const st = computeAutoStats(c, c.width, c.height);
+    if (st) autoAdj = Object.assign({}, st, { ready: true });
+    applyColorToCanvas(ctx, c.width, c.height);
     if (Number(opts.sharpness) > 0) applySharpen(ctx, c.width, c.height, Math.min(50, opts.sharpness));
-    drawStamp(ctx, c.width, c.height, data);
+    const data = stampData(false);
+    if (!data.bar) drawStamp(ctx, c.width, c.height, data);
+    const out = appendDeviceBar(c, data);
     const q = Math.max(0.75, Math.min(0.99, (Number(opts.jpegQ) || 95) / 100));
-    const blob = await new Promise(ok => c.toBlob(ok, 'image/jpeg', q));
+    const blob = await new Promise(ok => out.toBlob(ok, 'image/jpeg', q));
     c.width = c.height = 0;
+    if (out !== c) out.width = out.height = 0;
     if (!blob) throw new Error('empty');
     showResult(new File([blob], stampName('jpg'), { type: 'image/jpeg' }));
   } catch { toast('Không xử lý được ảnh này, hãy thử lại.'); }
@@ -1017,8 +1555,11 @@ function startRecording() {
 
   const crop = cropRect(), maxEdge = 1920;
   const k = Math.min(1, maxEdge / Math.max(crop.w, crop.h));
-  canvas.width = Math.max(2, Math.round(crop.w * k / 2) * 2);
-  canvas.height = Math.max(2, Math.round(crop.h * k / 2) * 2);
+  const vidW = Math.max(2, Math.round(crop.w * k / 2) * 2);
+  const vidH = Math.max(2, Math.round(crop.h * k / 2) * 2);
+  const barH = opts.stampMode === 'device' ? Math.max(2, Math.round(Math.min(vidW, vidH) * BAR_K / 2) * 2) : 0;
+  canvas.width = vidW;
+  canvas.height = vidH + barH;
   canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d', { alpha: false });
@@ -1028,15 +1569,29 @@ function startRecording() {
 
   const draw = () => {
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const r = drawVideo(ctx, canvas.width, canvas.height, mirror);
-    if (r) {
-      const data = stampData(false), key = JSON.stringify(data) + Math.round(r.w) + 'x' + Math.round(r.h);
-      if (key !== rec.key) {
-        rec.key = key; layer.width = Math.max(1, Math.round(r.w)); layer.height = Math.max(1, Math.round(r.h));
-        drawStamp(lctx, layer.width, layer.height, data);
-      }
-      ctx.drawImage(layer, r.x, r.y);
+    const useFilter = 'filter' in ctx;
+    const f = previewFilterCSS();
+    if (useFilter) ctx.filter = f;
+    const r = drawVideo(ctx, canvas.width, vidH, mirror);
+    if (useFilter) ctx.filter = 'none';
+    const tint = tintInfo();
+    if (r && tint.alpha > 0.01) {
+      ctx.save();
+      try { ctx.globalCompositeOperation = 'soft-light'; } catch {}
+      ctx.globalAlpha = tint.alpha;
+      ctx.fillStyle = tint.color;
+      ctx.fillRect(r.x, r.y, r.w, r.h);
+      ctx.restore();
     }
+    const data = stampData(false), key = JSON.stringify(data) + canvas.width + 'x' + vidH + ':' + barH;
+    if (key !== rec.key) {
+      rec.key = key;
+      layer.width = canvas.width; layer.height = canvas.height;
+      lctx.clearRect(0, 0, layer.width, layer.height);
+      if (!data.bar) drawStamp(lctx, layer.width, vidH, data);
+      if (barH > 0 && data.bar) drawDeviceBar(lctx, layer.width, barH, vidH, data);
+    }
+    if (r) ctx.drawImage(layer, 0, 0);
     const s = Math.floor((Date.now() - rec.start) / 1000);
     $('recTime').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
     rec.raf = requestAnimationFrame(draw);
@@ -1228,6 +1783,37 @@ function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; c
 function toLocalInputStr(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
 }
+function syncColorControls() {
+  const rows = [
+    ['brightness', 'brightnessVal', 100, v => v + '%'],
+    ['contrast', 'contrastVal', 100, v => v + '%'],
+    ['saturation', 'saturationVal', 100, v => v + '%'],
+    ['warmth', 'warmthVal', 0, v => (v > 0 ? '+' : '') + v]
+  ];
+  for (const [id, lab, def, fmt] of rows) {
+    const el = $(id), b = $(lab);
+    const v = numOpt(opts[id], def);
+    if (el) el.value = String(v);
+    if (b) b.textContent = fmt(v);
+  }
+}
+function refreshDevicePreview() {
+  lastKey = '';
+  renderPreview();
+}
+function applyStampModeUI() {
+  const device = opts.stampMode === 'device';
+  ['stampStyleGroup', 'logoGroup'].forEach(id => {
+    const el = $(id);
+    if (el) el.hidden = device;
+  });
+  const dg = $('deviceGroup');
+  if (dg) dg.hidden = !device;
+  const hint = $('stampModeHint');
+  if (hint) hint.textContent = device
+    ? 'Đang bật Chế độ 2 — Khung thiết bị: ảnh/video có thanh trắng dưới cùng (tên thiết bị, giờ ngày, thương hiệu, thông số) như ảnh mẫu; không vẽ dấu ảnh, địa chỉ hay logo. Mục "Vị trí" chỉ hiển thị ở Chế độ 1 nhưng vẫn lấy GPS sẵn.'
+    : 'Đang bật Chế độ 1 — Dấu ảnh: ảnh/video có dấu thời gian, địa chỉ, ghi chú và logo như bản gốc; không có thanh thiết bị.';
+}
 function syncControls() {
   document.querySelectorAll('[data-opt]').forEach(el => {
     const k = el.dataset.opt;
@@ -1238,15 +1824,24 @@ function syncControls() {
   $('stampScaleVal').textContent = opts.stampScale + '%';
   $('sharpness').value = opts.sharpness;
   $('sharpnessVal').textContent = opts.sharpness + '%';
+  syncColorControls();
+  $('deviceName').value = opts.deviceName || '';
+  $('deviceBrand').value = opts.deviceBrand || '';
+  $('deviceSpec').value = opts.deviceSpec || '';
+  updateDeviceHint();
   $('grid').hidden = !opts.grid;
   $('gridBtn').classList.toggle('on', !!opts.grid);
   $('manualTimeWrap').hidden = !opts.manualTimeOn;
+  applyStampModeUI();
   if (manualTime && manualTime.input) $('manualTime').value = manualTime.input;
   else $('manualTime').value = toLocalInputStr(new Date());
   $('note').value = note;
   $('addrOverride').value = addrOverride;
+  $('houseOverride').value = houseOverride;
   document.querySelectorAll('#accentPick button').forEach(b => b.classList.toggle('on', b.dataset.color === opts.accent));
+  updateAfButton();
   renderLenses();
+  updatePreviewLook();
   updateGpsParsedInfo();
 }
 
@@ -1266,9 +1861,55 @@ document.querySelectorAll('[data-opt]').forEach(el => el.onchange = () => {
     }
   }
   if (k === 'aspect') { renderLenses(); layout(); }
+  if (k === 'stampMode') { applyStampModeUI(); layout(); }
   if (k === 'res') startCamera();
   if (k === 'address') { reverseGeocode(false); updateGpsParsedInfo(); }
+  if (k === 'autofocus') {
+    updateAfButton();
+    const track = stream && stream.getVideoTracks()[0];
+    if (track && !recording) applyCameraTuning(track);
+  }
+  if (k === 'autoColor') {
+    if (opts.autoColor) updateAutoColor(false); else updatePreviewLook();
+  }
 });
+
+/* Thanh trượt ánh sáng & màu sắc */
+document.querySelectorAll('#brightness, #contrast, #saturation, #warmth').forEach(el => {
+  el.oninput = () => {
+    opts[el.id] = Number(el.value);
+    store.set('opts', opts);
+    syncColorControls();
+    updatePreviewLook();
+    lastKey = '';
+  };
+});
+
+/* Ô nhập tên thiết bị / thương hiệu / thông số */
+['deviceName', 'deviceBrand', 'deviceSpec'].forEach(id => {
+  const el = $(id);
+  el.oninput = () => { opts[id] = el.value; store.set('opts', opts); if (id === 'deviceName') updateDeviceHint(); refreshDevicePreview(); };
+  el.onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+});
+
+/* Nút AF trên khung hình */
+$('afBtn').onclick = () => {
+  if (recording) return;
+  opts.autofocus = !opts.autofocus;
+  store.set('opts', opts);
+  syncControls();
+  const track = stream && stream.getVideoTracks()[0];
+  if (track) applyCameraTuning(track);
+  toast(opts.autofocus ? 'Lấy nét tự động (AF): BẬT' : 'Lấy nét tự động (AF): TẮT');
+};
+
+/* Thanh trượt thu phóng */
+$('zoom').oninput = e => {
+  if (recording) return;
+  const z = Number(e.target.value);
+  showZoomHud(z);
+  setZoomLevel(z, { quiet: true }).then(showZoomHud);
+};
 
 $('manualTime').onchange = e => {
   const val = e.target.value;
@@ -1300,10 +1941,20 @@ document.querySelectorAll('#accentPick button').forEach(b => b.onclick = () => {
 
 $('note').oninput = e => { note = e.target.value; store.set('note', note); lastKey = ''; };
 $('note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+$('houseOverride').oninput = e => { houseOverride = e.target.value; store.set('houseOverride', houseOverride); lastKey = ''; updateGpsParsedInfo(); };
+$('houseOverride').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('addrOverride').oninput = e => { addrOverride = e.target.value; store.set('addrOverride', addrOverride); lastKey = ''; updateGpsParsedInfo(); };
 $('addrOverride').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('clearAddrBtn').onclick = () => { addrOverride = ''; store.del('addrOverride'); $('addrOverride').value = ''; lastKey = ''; updateGpsParsedInfo(); toast('Đã chuyển về địa chỉ GPS tự động.'); };
+$('clearAddrBtn').onclick = () => {
+  addrOverride = ''; houseOverride = '';
+  store.del('addrOverride'); store.del('houseOverride');
+  $('addrOverride').value = ''; $('houseOverride').value = '';
+  lastKey = ''; updateGpsParsedInfo();
+  if (pos) reverseGeocode(false);
+  toast('Đã xóa phần tự nhập, dùng địa chỉ GPS tự động.');
+};
 $('refreshGpsBtn').onclick = forceRefreshGps;
+$('preciseGpsBtn').onclick = preciseLocate;
 $('gridBtn').onclick = () => { opts.grid = !opts.grid; store.set('opts', opts); syncControls(); };
 $('ratioBadge').onclick = () => {
   if (recording) return;
@@ -1315,8 +1966,8 @@ $('ratioBadge').onclick = () => {
 $('resetBtn').onclick = () => {
   if (!confirm('Khôi phục toàn bộ cài đặt dấu và camera về mặc định?')) return;
   Object.assign(opts, DEFAULT_OPTS);
-  manualTime = null; addrOverride = '';
-  store.set('opts', opts); store.del('manualTime'); store.del('addrOverride');
+  manualTime = null; addrOverride = ''; houseOverride = '';
+  store.set('opts', opts); store.del('manualTime'); store.del('addrOverride'); store.del('houseOverride');
   syncControls(); layout(); lastKey = '';
   toast('Đã khôi phục cài đặt mặc định.');
 };
@@ -1331,8 +1982,21 @@ $('noteQuickBtn').onclick = () => {
     if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); }
   });
 };
-$('gpsQuickBtn').onclick = forceRefreshGps;
-$('settingsClose').onclick = () => { $('note').blur(); $('addrOverride').blur(); $('settings').hidden = true; window.scrollTo(0, 0); };
+$('colorQuickBtn').onclick = () => {
+  if (recording) return;
+  updateGpsParsedInfo(); updateCamInfo();
+  $('settings').hidden = false;
+  requestAnimationFrame(() => {
+    const el = $('colorGroup');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+};
+$('gpsQuickBtn').onclick = preciseLocate;
+$('settingsClose').onclick = () => {
+  $('note').blur(); $('addrOverride').blur(); $('houseOverride').blur();
+  ['deviceName', 'deviceBrand', 'deviceSpec'].forEach(id => $(id).blur());
+  $('settings').hidden = true; window.scrollTo(0, 0);
+};
 $('gpsChip').onclick = forceRefreshGps;
 $('flipBtn').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; camId = null; hwZoom = 1; digitalZoom = 1; startCamera(); };
 document.querySelectorAll('#modes button').forEach(b => b.onclick = () => {

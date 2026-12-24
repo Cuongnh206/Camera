@@ -1,5 +1,16 @@
 # Dấu Ảnh: chụp ảnh / quay video có đóng dấu (PWA cho iPhone)
 
+## Hai chế độ đóng dấu (chọn trong Cài đặt → "Chế độ đóng dấu")
+- **Chế độ 1 · Dấu ảnh**: dấu thời gian, địa chỉ (số nhà / phường xã / tỉnh thành, tự nhập số nhà nếu GPS thiếu), tọa độ, ghi chú, logo — như bản gốc. Không có thanh thiết bị.
+- **Chế độ 2 · Khung thiết bị** (mặc định): thanh trắng dưới cùng kiểu ảnh mẫu — tên thiết bị của người dùng (tự lấy tên máy đang dùng nếu để trống, ví dụ iPhone / OPPO Find X9 Pro; "OPPO Find X9 Pro" chỉ là ví dụ, không phải mặc định), giờ/ngày, chữ thương hiệu in nghiêng giãn cách, chấm cam + thông số ống kính (tự động theo zoom/ánh sáng hoặc tự nhập). Không vẽ dấu ảnh/địa chỉ/logo.
+- Chỉ dùng **một trong hai** chế độ cho mỗi ảnh/video; đổi trong Cài đặt. Ảnh và video đều áp dụng cùng chế độ.
+
+## Tính năng khác
+- Zoom 1×–8× (thanh trượt, nút cuộn chuột, chụm 2 ngón; ưu tiên zoom phần cứng nếu máy hỗ trợ) — kèm thông số tiêu cự tự động.
+- Lấy nét tự động (AF) mặc định bật; nút AF trên khung hình để bật/tắt; chạm khung hình để lấy nét điểm.
+- Chỉnh sáng / tương phản / độ bão hòa / nhiệt độ màu + tự động cân bằng sáng & màu (Auto).
+- "Lấy vị trí chính xác": xin GPS độ chính xác cao, chờ tín hiệu tốt nhất vài giây rồi mới tra địa chỉ.
+
 ## Đưa lên HTTPS (bắt buộc)
 - Netlify: mở https://app.netlify.com/drop rồi kéo thả cả thư mục `dauanh` vào (đăng nhập để giữ trang lâu dài).
 - Vercel: trong thư mục chạy `npx vercel --prod`.
@@ -31,4 +42,6 @@ Chính sách bắt buộc: https://operations.osmfoundation.org/policies/nominat
 - Ảnh chụp từ khung hình camera web (tối đa khoảng 4K), không có xử lý HDR như app Camera, không ghi EXIF GPS.
 - Chuyển app khác khi đang quay sẽ dừng quay. Nên quay đoạn ngắn (vài phút) để tránh đầy bộ nhớ.
 - Xoay máy giữa lúc quay: video giữ chiều ban đầu, thêm viền đen.
+- Video có thanh thiết bị / dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt; riêng lọc sáng/tương phản/bão hòa khi quay video cần trình duyệt hỗ trợ `ctx.filter` (Chrome/Edge; Safari/iPhone có thể không áp dụng cho video, ảnh vẫn áp dụng bình thường).
+- Đã kiểm thử tự động trên Chrome (giả lập camera/GPS); chưa thể kiểm thử trực tiếp trên iPhone thật trong môi trường này.
 - Đóng dấu dùng giờ và GPS của điện thoại; không phải bằng chứng chống chỉnh sửa.

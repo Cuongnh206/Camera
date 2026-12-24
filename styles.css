@@ -128,7 +128,8 @@ header {
   position: relative;
   overflow: hidden;
   background: #000;
-  touch-action: manipulation;
+  touch-action: none;
+  isolation: isolate;
 }
 #video, #view, #overlay, #grid, #flash {
   position: absolute;
@@ -139,7 +140,33 @@ header {
   display: block;
 }
 #video { object-fit: cover; opacity: .01; pointer-events: none; }
-#overlay, #grid, #flash, #focusRing { pointer-events: none; }
+#overlay, #grid, #flash, #focusRing, #tint, #zoomHud { pointer-events: none; }
+#tint {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgb(255, 138, 36);
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  transition: opacity .12s linear;
+}
+#zoomHud {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0,0,0,.58);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: .3px;
+  z-index: 3;
+}
 
 #grid i { position: absolute; background: rgba(255,255,255,.35); }
 #grid i:nth-child(1) { top: 0; bottom: 0; left: 33.333%; width: 1px; }
@@ -185,6 +212,8 @@ header {
   letter-spacing: .2px;
 }
 .stagePill:active { background: rgba(0,0,0,.65); }
+.stagePill.af { min-width: 34px; padding: 0 9px; letter-spacing: .4px; }
+.stagePill.af:not(.on) { opacity: .55; text-decoration: line-through; }
 #allCams {
   font: inherit;
   font-size: 11.5px;
@@ -438,6 +467,7 @@ a { color: #2563eb; text-decoration: none; }
   border-radius: 14px;
   padding: 12px 14px 8px;
   margin-bottom: 12px;
+  scroll-margin-top: 64px;
 }
 .group.last { margin-bottom: 0; background: transparent; padding: 4px 2px 0; }
 .group h3 {
