@@ -1882,6 +1882,7 @@ function showShot(i) {
   $('resultInfo').textContent = info;
   refreshStorageInfo();
   $('shotPos').textContent = `${current + 1}/${shots.length}`;
+  if ($('shotMeta')) $('shotMeta').textContent = `${fmtShotDate(shots[current].createdAt)} · ${fmtBytes(file.size)}`;
   $('navHint').hidden = shots.length < 2;
   $('prevBtn').disabled = current === 0; $('nextBtn').disabled = current === shots.length - 1;
   $('result').hidden = false;
@@ -2330,19 +2331,52 @@ function renderLibrary() {
   updateLibSelectionUI();
   if (total) fillLibThumbs(token);
 }
-function openLibrary() {
+let libCols = Number(store.get('libCols', 3));
+if (![2, 3, 4].includes(libCols)) libCols = 3;
+function applyLibCols() {
+  const grid = $('libGrid'), btn = $('libColsBtn');
+  if (grid) {
+    grid.classList.remove('cols-2', 'cols-3', 'cols-4');
+    grid.classList.add('cols-' + libCols);
+  }
+  if (btn) btn.textContent = `${libCols} cột`;
+}
+function openLibrary(focusId) {
   if (!shots.length) { toast('Chưa có ảnh nào. Bấm nút tròn để chụp.'); return; }
   libSelecting = false; libSelected.clear(); libBusy = false; resetLibPrep();
   $('library').hidden = false;
-  const p = $('library').querySelector('.panel'); if (p) p.scrollTop = 0;
+  const p = $('library').querySelector('.panel'); if (p && !focusId) p.scrollTop = 0;
+  applyLibCols();
   renderLibrary();
+  if (focusId) {
+    requestAnimationFrame(() => {
+      const tile = $('libGrid').querySelector(`.libTile[data-id="${focusId}"]`);
+      if (tile) {
+        tile.scrollIntoView({ block: 'center', behavior: 'auto' });
+        tile.classList.add('focusPulse');
+        setTimeout(() => tile.classList.remove('focusPulse'), 1150);
+      }
+    });
+  }
 }
 function closeLibrary() {
   $('library').hidden = true;
   libSelecting = false; libSelected.clear(); libRenderToken++; libBusy = false; resetLibPrep();
 }
-$('galleryBtn').onclick = openLibrary;
+function shrinkToGrid() {
+  const activeId = shots[current] ? shots[current].id : 0;
+  $('result').hidden = true; releasePreview(); resetResultButtons(); resetResultPrep();
+  refreshStorageInfo();
+  openLibrary(activeId);
+}
+$('galleryBtn').onclick = () => openLibrary(0);
 $('libCloseBtn').onclick = closeLibrary;
+if ($('toGridBtn')) $('toGridBtn').onclick = shrinkToGrid;
+if ($('libColsBtn')) $('libColsBtn').onclick = () => {
+  libCols = libCols === 3 ? 4 : libCols === 4 ? 2 : 3;
+  store.set('libCols', libCols);
+  applyLibCols();
+};
 $('libSelectBtn').onclick = () => {
   if (libBusy) return;
   libSelecting = !libSelecting;
@@ -2562,14 +2596,14 @@ $('removeLogo').onclick = () => {
 
 /* ---------- Hướng dẫn sử dụng ---------- */
 const GUIDE_VERSION = 20;
-const APP_VERSION = 24;
+const APP_VERSION = 25;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v24: Quay video mượt hơn hẳn (bỏ lag CPU trên iPhone, 30fps ổn định) & sửa lỗi tải ảnh xuống máy (giữ quyền thao tác, link 60s, hướng dẫn rõ trên iOS).');
+  toast('DA Stamp v25: Thêm nút "Thu nhỏ về lưới" ngay trong màn xem ảnh và đổi nhanh cỡ lưới 2 / 3 / 4 cột trong Thư viện.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;

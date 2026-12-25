@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/dastamp-favicon-v17.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/dastamp-icon-180-v17.png">
-<link rel="stylesheet" href="styles.css?v=24">
+<link rel="stylesheet" href="styles.css?v=25">
 </head>
 <body>
 <main id="app">
@@ -320,7 +320,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 24</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 25</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -351,8 +351,9 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v24 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v25 · Có gì mới</h3>
       <ul>
+        <li><b>Thu nhỏ về dạng lưới:</b> khi đang xem ảnh/video toàn màn hình, bấm nút <b>Thu nhỏ về lưới</b> góc trên trái để quay thẳng về Thư viện lưới (tự cuộn tới đúng mục vừa xem); trong Thư viện có nút đổi nhanh cỡ lưới (<b>2 / 3 / 4 cột</b>) để thu nhỏ ảnh tiện duyệt nhiều mục.</li>
         <li><b>Quay video mượt hơn hẳn:</b> bỏ xử lý pixel CPU nặng trên từng khung hình ở iPhone/Safari (gây lag 3–5fps), khóa nhịp 30fps ổn định, chia gói ghi mỗi 1 giây, giảm tải RAM và nóng máy.</li>
         <li><b>Sửa tải ảnh xuống máy:</b> giữ quyền thao tác khi bấm <b>Lưu vào máy</b> (không mất lượt tải sau khi nén), tăng thời gian giữ link file lên 60s cho ảnh/video lớn, hỗ trợ nhấn giữ trực tiếp trên ảnh để lưu; trên iPhone chỉ rõ vị trí <b>Tệp → Tải về</b> hoặc dùng <b>Chia sẻ → Lưu hình ảnh/video</b> để vào app <b>Ảnh</b>.</li>
         <li><b>Thư viện dạng lưới &amp; chọn nhiều:</b> bấm <b>Thư viện</b> để xem tất cả ảnh/video dạng lưới; bấm <b>Chọn</b> rồi chạm nhiều mục để <b>Chia sẻ</b> một lần, <b>Lưu</b> hàng loạt hoặc <b>Xóa</b> hàng loạt.</li>
@@ -442,7 +443,10 @@
     </div>
     <div class="libMeta">
       <span id="libCount" class="hint"></span>
-      <button id="libSelectAllBtn" class="linkBtn" type="button" hidden>Chọn tất cả</button>
+      <div class="libMetaBtns">
+        <button id="libColsBtn" class="chipBtn" type="button" aria-label="Đổi cỡ lưới">3 cột</button>
+        <button id="libSelectAllBtn" class="linkBtn" type="button" hidden>Chọn tất cả</button>
+      </div>
     </div>
     <div id="libGrid" class="libGrid"></div>
     <div id="libEmpty" class="libEmpty" hidden>
@@ -461,6 +465,13 @@
 
 <div id="result" class="sheet full" hidden role="dialog" aria-modal="true" aria-label="Xem lại ảnh hoặc video">
   <div class="panel">
+    <div class="resultHead">
+      <button id="toGridBtn" class="btn gridToggle" type="button" aria-label="Thu nhỏ về dạng lưới">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <span>Thu nhỏ về lưới</span>
+      </button>
+      <span id="shotMeta" class="hint resultMeta"></span>
+    </div>
     <div id="preview" aria-label="Vuốt ngang để xem mục khác"></div>
     <div class="nav"><button id="prevBtn" class="btn" type="button" aria-label="Mục mới hơn">‹ Mới hơn</button><span id="shotPos"></span><button id="nextBtn" class="btn" type="button" aria-label="Mục cũ hơn">Cũ hơn ›</button></div>
     <p id="navHint" class="navHint" hidden>Vuốt ngang trên ảnh để lướt qua lại</p>
@@ -476,6 +487,6 @@
   </div>
 </div>
 <div id="toast" role="status" hidden></div>
-<script src="app.js?v=24"></script>
+<script src="app.js?v=25"></script>
 </body>
 </html>
