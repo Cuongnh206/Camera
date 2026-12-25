@@ -7,8 +7,13 @@
 - Bảng kèm 7 bước dùng app: chế độ đóng dấu (khóa Chế độ 1), vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
 
+## Bản cập nhật v21 · Một chạm lưu trực tiếp vào máy
+- Nút chính đổi thành **Lưu vào máy**: tải file ngay về mục Tải xuống/Tệp (Downloads) không mở bảng chia sẻ, phù hợp khi không muốn thêm bước hỏi.
+- Nút phụ **Lưu vào Ảnh / Chia sẻ** chỉ hiện khi thiết bị hỗ trợ chia sẻ file; trên iPhone dùng nút này → **Lưu hình ảnh / Lưu video** để đưa vào Thư viện Ảnh.
+- Giới hạn nền tảng: web/PWA (Safari iOS) không có quyền tự ghi ngầm vào Thư viện Ảnh khi chưa có thao tác chọn của người dùng; muốn lưu thẳng vào Ảnh không qua bảng chia sẻ cần ứng dụng native.
+
 ## Bản cập nhật v20 · Chỉ lưu ra máy khi bạn chọn & thư viện lâu dài
-- Sau khi chụp, ảnh/video chỉ nằm trong **Thư viện app**; chỉ khi bấm **Lưu / Chia sẻ** hoặc **Tải xuống** mới tạo file và đưa sang Thư viện ảnh / ổ đĩa. Không còn tự mở Share Sheet ngay sau khi chụp.
+- Sau khi chụp, ảnh/video chỉ nằm trong **Thư viện app**; chỉ khi bấm **Lưu vào máy** hoặc **Lưu vào Ảnh / Chia sẻ** mới tạo file và đưa ra thiết bị. Không còn tự mở Share Sheet ngay sau khi chụp.
 - Bỏ giới hạn 20 mục, **không tự xóa ảnh cũ**; thư viện dùng IndexedDB, xin lưu bền (`navigator.storage.persist()`), hiển thị dung lượng đã dùng / còn trống / số mục và cảnh báo khi thiết bị gần đầy.
 - Thêm **Chất lượng lưu** (áp dụng khi bấm Lưu / Chia sẻ hoặc Tải xuống):
   - **Sắc nét nhất (mặc định):** giữ độ phân giải tới 16MP, JPEG 96%.

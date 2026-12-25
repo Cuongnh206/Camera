@@ -1833,19 +1833,19 @@ function showShot(i) {
   $('preview').replaceChildren(el);
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
   $('shareBtn').hidden = !canShare;
-  let info = canShare ? `Để đưa vào app Ảnh: bấm "Lưu / Chia sẻ" rồi chọn "${isVideo ? 'Lưu video' : 'Lưu hình ảnh'}".` : 'Máy không hỗ trợ bảng chia sẻ, hãy bấm "Tải xuống".';
+  let info = 'Bấm "Lưu vào máy" để tải file trực tiếp về mục Tải xuống/Tệp, không mở bảng chia sẻ.';
+  if (canShare) info += ` Trên iPhone, muốn vào Thư viện Ảnh hãy bấm "Lưu vào Ảnh / Chia sẻ" rồi chọn "${isVideo ? 'Lưu video' : 'Lưu hình ảnh'}".`;
   if (file.type.includes('webm')) info += ' Video WebM không lưu được vào Ảnh; hãy lưu vào Tệp.';
   info += isVideo ? ' Video giữ nguyên bản ghi, không nén lại.' : ` Chất lượng khi lưu: ${saveQualityLabel()}.`;
-  $('resultInfo').textContent = info + ' Ảnh chỉ ra Thư viện ảnh / ổ đĩa khi bạn bấm Lưu / Chia sẻ hoặc Tải xuống.';
+  $('resultInfo').textContent = info;
   refreshStorageInfo();
   $('shotPos').textContent = `${current + 1}/${shots.length}`;
   $('prevBtn').disabled = current === 0; $('nextBtn').disabled = current === shots.length - 1;
-  $('downloadBtn').href = resultUrl; $('downloadBtn').download = file.name;
   $('result').hidden = false;
 }
 const showResult = file => addShot(file);
 
-/* Tạo file hoàn chỉnh đúng lúc người dùng bấm Lưu / Chia sẻ / Tải xuống.
+/* Tạo file hoàn chỉnh đúng lúc người dùng bấm Lưu vào máy / Lưu vào Ảnh.
    Bản gốc trong app là JPEG 96% tối đa 16MP; chế độ Cân bằng / Tiết kiệm chỉ
    nén lại khi file vượt mục tiêu 8MB / 4MB, ưu tiên giữ độ phân giải và độ nét. */
 function loadImageFile(file) {
@@ -1918,6 +1918,21 @@ async function getExportFile() {
   catch { toast('Không tạo được file lưu, hãy thử lại.'); return null; }
   finally { exporting = false; }
 }
+function directFileForSave(file) {
+  if (!file || !file.type.startsWith('image/')) return true;
+  if (file.type.includes('webm')) return true;
+  const mode = opts.saveQuality || 'best';
+  if (mode === 'best') return true;
+  const target = mode === 'small' ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
+  return file.size <= target;
+}
+function triggerDownload(f) {
+  const url = URL.createObjectURL(f);
+  const a = document.createElement('a');
+  a.href = url; a.download = f.name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
 $('galleryBtn').onclick = () => shots.length ? showShot(0) : toast('Chưa có ảnh nào. Bấm nút tròn để chụp.');
 $('prevBtn').onclick = () => showShot(current - 1);
 $('nextBtn').onclick = () => showShot(current + 1);
@@ -1929,22 +1944,17 @@ $('deleteBtn').onclick = () => {
 };
 $('discardBtn').onclick = () => { $('result').hidden = true; releasePreview(); refreshStorageInfo(); };
 $('shareBtn').onclick = async () => {
-  if (!resultFile || exporting) return;
-  const f = await getExportFile();
-  if (!f || !navigator.share) return;
-  navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Tải xuống".'); });
+  if (!resultFile || exporting || !navigator.share) return;
+  let f = resultFile;
+  if (!directFileForSave(f)) { f = await getExportFile(); if (!f) return; }
+  navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Lưu vào máy".'); });
 };
-$('downloadBtn').onclick = async e => {
-  e.preventDefault();
+$('downloadBtn').onclick = async () => {
   if (!resultFile || exporting) return;
-  const f = await getExportFile();
-  if (!f) return;
-  const url = URL.createObjectURL(f);
-  const a = document.createElement('a');
-  a.href = url; a.download = f.name; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 15000);
-  toast(`Đã tạo ${f.name} (${fmtBytes(f.size)}) — mở mục Tải xuống / Ảnh để xem.`);
+  let f = resultFile;
+  if (!directFileForSave(f)) { f = await getExportFile(); if (!f) return; }
+  triggerDownload(f);
+  toast(`Đã lưu ${f.name} (${fmtBytes(f.size)}) vào mục Tải xuống/Tệp.`);
 };
 $('storageRefreshBtn').onclick = () => {
   ensurePersistentStorage().then(() => toast('Đã kiểm tra dung lượng và xin lưu bền.'));
@@ -1992,14 +2002,14 @@ $('removeLogo').onclick = () => {
 
 /* ---------- Hướng dẫn sử dụng ---------- */
 const GUIDE_VERSION = 20;
-const APP_VERSION = 20;
+const APP_VERSION = 21;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v20: ảnh chỉ ra máy khi bạn bấm Lưu / Chia sẻ hoặc Tải xuống; thư viện app không tự xóa và có thêm mức chất lượng lưu. Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v21: nút Lưu vào máy tải file trực tiếp về mục Tải xuống/Tệp; trên iPhone muốn vào Ảnh dùng nút Lưu vào Ảnh / Chia sẻ. Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
