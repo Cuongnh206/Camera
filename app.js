@@ -42,16 +42,14 @@ const DEFAULT_OPTS = {
   saturation: 100,
   warmth: 0,
   autoColor: true,
-  stampMode: 'stamp'
+  stampMode: 'stamp',
+  lockStampMode: true
 };
 
 const opts = Object.assign({}, DEFAULT_OPTS, store.get('opts', {}));
-let optionsMigrated = false;
-// Older versions stored device mode as the implicit default; migrate that implicit state to stamp mode once.
-if (!store.get('stampModeChosen', false)) { opts.stampMode = 'stamp'; optionsMigrated = true; }
-// Device name/brand/camera details are detected from the browser now, not copied from old manual fields.
-['deviceName', 'deviceBrand', 'deviceSpec', 'aspect'].forEach(k => { if (k in opts) { delete opts[k]; optionsMigrated = true; } });
-if (optionsMigrated) store.set('opts', opts);
+opts.stampMode = 'stamp';
+opts.lockStampMode = true;
+store.set('opts', opts);
 let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
 let houseOverride = String(store.get('houseOverride', '') || '');
@@ -1122,13 +1120,8 @@ function stampData(live) {
     scale: Number(opts.stampScale) || 100,
     logoSize: opts.logoSize,
     logo: opts.logo && logoImg ? logoVersion : 0,
-    bar: opts.stampMode === 'device' ? {
-      name: detectDeviceName(),
-      brand: detectDeviceBrand(),
-      spec: cameraSpecText(),
-      time: formatTimeStr(d),
-      date: dp.date
-    } : null
+  // Chế độ Chế độ 2 đã bị khóa; mọi ảnh/video đều dùng Dấu ảnh.
+  bar: null
   };
 }
 
@@ -1447,7 +1440,7 @@ function layout() {
   const sw = stage.clientWidth, sh = stage.clientHeight;
   if (!sw || !sh) return;
   const dpr = Math.min(3, window.devicePixelRatio || 1);
-  const withBar = opts.stampMode === 'device';
+  const withBar = false;
   let fw, fhVideo, barCss = 0;
   if (!withBar) { fw = sw; fhVideo = sh; }
   else if (sw <= sh) {
@@ -1634,7 +1627,8 @@ function startRecording() {
   const k = Math.min(1, maxEdge / Math.max(crop.w, crop.h));
   const vidW = Math.max(2, Math.round(crop.w * k / 2) * 2);
   const vidH = Math.max(2, Math.round(crop.h * k / 2) * 2);
-  const barH = opts.stampMode === 'device' ? Math.max(2, Math.round(Math.min(vidW, vidH) * BAR_K / 2) * 2) : 0;
+  const barH = 0;
+  // KHÓA: mọi ảnh/video dùng Dấu ảnh; không thêm thanh thiết bị.
   canvas.width = vidW;
   canvas.height = vidH + barH;
   canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
@@ -1857,15 +1851,15 @@ $('removeLogo').onclick = () => {
 };
 
 /* ---------- Hướng dẫn sử dụng ---------- */
-const GUIDE_VERSION = 18;
-const APP_VERSION = 18;
+const GUIDE_VERSION = 19;
+const APP_VERSION = 19;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v18: khung Full đã cố định, không còn nút đổi tỷ lệ. Tên/icon mới đã cập nhật; bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v19: đã khóa Chế độ 1 · Dấu ảnh và khung Full. Không còn chọn Khung thiết bị hoặc tỷ lệ. Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
@@ -1920,17 +1914,10 @@ function refreshDevicePreview() {
   renderPreview();
 }
 function applyStampModeUI() {
-  const device = opts.stampMode === 'device';
-  ['stampStyleGroup', 'logoGroup'].forEach(id => {
-    const el = $(id);
-    if (el) el.hidden = device;
-  });
-  const dg = $('deviceGroup');
-  if (dg) dg.hidden = !device;
-  const hint = $('stampModeHint');
-  if (hint) hint.textContent = device
-    ? 'Đang bật Chế độ 2 — Khung thiết bị: ảnh/video có thanh trắng dưới cùng (tên thiết bị, giờ ngày, thương hiệu, thông số) như ảnh mẫu; không vẽ dấu ảnh, địa chỉ hay logo. Có thể mở mục "Vị trí" để cập nhật GPS; địa chỉ chỉ in ở Chế độ 1.'
-    : 'Đang bật Chế độ 1 — Dấu ảnh: ảnh/video có dấu thời gian, địa chỉ, ghi chú và logo như bản gốc; không có thanh thiết bị.';
+  const device = false;
+  ['stampStyleGroup', 'logoGroup'].forEach(id => { const el = $(id); if (el) el.hidden = false; });
+  const dg = $('deviceGroup'); if (dg) dg.hidden = true;
+  const hint = $('stampModeHint'); if (hint) hint.textContent = 'Chế độ 1 · Dấu ảnh được khóa cố định; không thể chuyển sang Khung thiết bị.';
 }
 function syncControls() {
   document.querySelectorAll('[data-opt]').forEach(el => {
@@ -1976,7 +1963,7 @@ document.querySelectorAll('[data-opt]').forEach(el => el.onchange = () => {
     }
   }
   if (k === 'aspect') { renderLenses(); layout(); }
-  if (k === 'stampMode') { store.set('stampModeChosen', true); applyStampModeUI(); layout(); }
+  if (k === 'stampMode') { opts.stampMode = 'stamp'; opts.lockStampMode = true; store.set('opts', opts); applyStampModeUI(); layout(); }
   if (k === 'res') startCamera();
   if (k === 'address') { reverseGeocode(false); updateGpsParsedInfo(); }
   if (k === 'autofocus') {

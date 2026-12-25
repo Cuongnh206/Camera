@@ -114,13 +114,7 @@
 
     <div class="group" id="modeGroup">
       <h3>Chế độ đóng dấu</h3>
-      <label class="selRow">Chế độ
-        <select id="stampMode" data-opt="stampMode">
-          <option value="stamp">1 · Dấu ảnh (mặc định · địa chỉ, ghi chú)</option>
-          <option value="device">2 · Khung thiết bị (ảnh mẫu)</option>
-        </select>
-      </label>
-      <p class="hint" id="stampModeHint"></p>
+      <p class="hint"><b>Chế độ 1 · Dấu ảnh</b> — cố định. Ảnh/video sẽ có giờ, ngày, địa chỉ, tọa độ, ghi chú và logo; không có thanh thiết bị.</p>
     </div>
 
     <div class="group">
@@ -269,12 +263,9 @@
       <p class="hint">Auto tự cân bằng sáng, tương phản và màu da/trắng theo khung hình. Các thanh trượt vẫn cộng thêm theo ý bạn.</p>
     </div>
 
-    <div class="group" id="deviceGroup">
-      <h3>Khung thiết bị & Thông tin camera — Chế độ 2</h3>
-      <p class="hint" id="deviceDetectedHint">Đang tự nhận diện thiết bị…</p>
-      <p class="hint" id="deviceCameraHint">Thông tin camera sẽ hiện sau khi cho phép camera.</p>
-      <p class="hint">Thanh trắng lấy tên máy và hãng tự động khi trình duyệt cung cấp; tự đọc camera trước/sau, độ phân giải, FPS và mức zoom đang dùng. Trình duyệt không cung cấp khẩu độ, ISO hay tốc độ phơi sáng nên app không tự ghi các số đó. Không cần nhập tay.</p>
-      <p class="hint">Chế độ này chỉ có thanh thiết bị ở dưới; địa chỉ, ghi chú và logo chỉ xuất hiện trong Chế độ 1.</p>
+    <div class="group" id="deviceGroup" hidden>
+      <h3>Khung thiết bị đã bị khóa — Chế độ 1</h3>
+      <p class="hint">Không cung cấp thêm khung thiết bị. Dấu ảnh luôn gồm giờ, địa chỉ, ghi chú và logo.</p>
     </div>
 
     <div class="group" id="logoGroup">
@@ -298,7 +289,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 18</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 19</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -328,9 +319,9 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v18 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v19 · Có gì mới</h3>
       <ul>
-        <li><b>Chế độ 1 · Dấu ảnh</b> là mặc định mới; Chế độ 2 vẫn có thể chọn riêng.</li>
+        <li><b>Chế độ 1 · Dấu ảnh</b> được khóa cố định; không còn chọn Chế độ 2.</li>
         <li><b>GPS kém chính xác:</b> báo đỏ khi sai số trên 100m, không tự in địa chỉ nhà; tọa độ luôn kèm sai số.</li>
         <li><b>Ảnh trung thực hơn:</b> giờ/ngày và địa chỉ nhập tay được đánh dấu; camera chỉ hiện tên máy, trước/sau, độ phân giải, FPS và zoom mà trình duyệt thực sự cung cấp.</li>
         <li><b>Video iPhone:</b> có xử lý màu dự phòng nếu trình duyệt không hỗ trợ bộ lọc Canvas; máy yếu có thể quay ít mượt hơn.</li>
@@ -346,8 +337,7 @@
         <h4>Chọn chế độ đóng dấu</h4>
         <p>Bấm nút <b>☰</b> góc trên trái → mục <b>Chế độ đóng dấu</b>:<br>
         • <b>Chế độ 1 · Dấu ảnh (mặc định):</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
-        • <b>Chế độ 2 · Khung thiết bị:</b> thanh trắng dưới cùng giống ảnh mẫu — tên máy của bạn, giờ ngày, thương hiệu, thông số.<br>
-        Mỗi ảnh/video chỉ dùng một chế độ.</p>
+        Chế độ này được khóa cố định; không còn chọn Chế độ 2 · Khung thiết bị.</p>
       </div>
     </div>
 

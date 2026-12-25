@@ -7,9 +7,9 @@
 - Bảng kèm 7 bước dùng app: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
 
-## Bản cập nhật v18 · Khung Full cố định
-- Bỏ nút/tùy chọn đổi tỷ lệ; khung xem trước luôn lấp đầy vùng camera. Zoom, camera trước/sau và các nút ống kính vẫn giữ nguyên.
-- Đổi URL icon sang file versioned mới; tên app vẫn là **DA Stamp**, hình đại diện camera + ảnh/GPS. iOS có thể giữ nhãn/icon đã lưu trên shortcut cũ, nhưng nội dung PWA vẫn cập nhật khi mở online; không cần xóa shortcut để dùng bản mới.
+## Bản cập nhật v19 · Chỉ khóa Chế độ 1
+- Đã tắt lựa chọn Chế độ 2 và ẩn mọi tùy chỉnh khung thiết bị. Mỗi ảnh/video đều chỉ dùng Dấu ảnh: giờ, ngày, địa chỉ, tọa độ, ghi chú và logo.
+- Khung hình vẫn luôn ở chế độ Full; không còn chọn tỷ lệ khung.
 - Hướng dẫn mở Camera/Vị trí hiện trước khi xin quyền lần đầu; có từng bước cho iPhone, Android, Chrome/Edge và link trợ giúp Apple/Google. Khi quay Video mới hỏi quyền Micro.
 - Chế độ 1 (Dấu ảnh) thành mặc định; GPS sai số >100m báo đỏ, ẩn địa chỉ tự động và in kèm sai số tọa độ.
 - Đánh dấu giờ/ngày và địa chỉ nhập tay, GPS yếu trên dấu ảnh; khung thiết bị tự lấy tên máy và thông tin stream camera thật, không có ô tự nhập. Không bịa khẩu độ, ISO hay tốc độ phơi sáng.
@@ -17,10 +17,9 @@
 - Đổi nhận diện thành **DA Stamp**, icon camera + ảnh/GPS, bản quyền hiển thị **© Hồng Cường**.
 - Khi mở sau bản cũ, hiện thông báo cập nhật một lần; nội dung đầy đủ nằm ở **Hướng dẫn sử dụng → Có gì mới**.
 
-## Hai chế độ đóng dấu (chọn trong Cài đặt → "Chế độ đóng dấu")
-- **Chế độ 1 · Dấu ảnh** (mặc định mới): dấu thời gian, địa chỉ (số nhà / phường xã / tỉnh thành, tự nhập số nhà nếu GPS thiếu), tọa độ, ghi chú, logo — như bản gốc. Không có thanh thiết bị.
-- **Chế độ 2 · Khung thiết bị**: thanh trắng dưới cùng kiểu ảnh mẫu — tên máy/hãng tự nhận diện nếu trình duyệt cung cấp, cùng camera trước/sau, độ phân giải, FPS và zoom đang dùng. Không có ô tự nhập thiết bị/camera. Trình duyệt không cung cấp khẩu độ, ISO hay tốc độ phơi sáng nên app không hiển thị hoặc đoán các số đó.
-- Chỉ dùng **một trong hai** chế độ cho mỗi ảnh/video; đổi trong Cài đặt. Ảnh và video đều áp dụng cùng chế độ.
+## Chế độ đóng dấu — khóa Chế độ 1
+- **Chế độ 1 · Dấu ảnh** là chế độ duy nhất và không thể đổi: giờ, ngày, địa chỉ (số nhà / phường xã / tỉnh thành), tọa độ, ghi chú và logo.
+- Không có Chế độ 2 · Khung thiết bị, không có thanh thiết bị, không có bộ chọn chế độ trong Cài đặt.
 
 ## Tính năng khác
 - Zoom 1×–8× (thanh trượt, nút cuộn chuột, chụm 2 ngón; ưu tiên zoom phần cứng nếu máy hỗ trợ) — kèm thông số tiêu cự tự động.
