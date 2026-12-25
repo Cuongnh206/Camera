@@ -58,6 +58,9 @@ let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
 let houseOverride = String(store.get('houseOverride', '') || '');
 let manualTime = store.get('manualTime', null); // { base: ms, pickedAt: ms, input: 'YYYY-MM-DDTHH:mm:ss' }
+const NOTE_PRESET_MAX = 12, ADDR_PRESET_MAX = 8;
+let notePresets = sanitizeNotePresets(store.get('notePresets', []));
+let addrPresets = sanitizeAddrPresets(store.get('addrPresets', []));
 let logoImg = null, logoVersion = 0;
 
 /* ---------- Trạng thái ---------- */
@@ -692,6 +695,8 @@ function updateGpsParsedInfo() {
 // Chính sách Nominatim: tối đa 1 yêu cầu/giây, có cache, không gọi định kỳ.
 async function reverseGeocode(force = false) {
   if (!pos || !opts.address || geoBusy) return;
+  // Địa chỉ tự nhập đầy đủ: không gọi Nominatim (đỡ mạng, dùng được offline).
+  if (addrOverride.trim()) { updateGpsParsedInfo(); return; }
   if (!gpsAccuracyOk(pos)) {
     addrObj = null; addressAt = null;
     updateGpsParsedInfo(); lastKey = '';
@@ -1822,7 +1827,10 @@ function releasePreview() {
 }
 function showShot(i) {
   releasePreview();
-  if (!shots.length) { $('result').hidden = true; return; }
+  swipe = null;
+  resetResultButtons();
+  resetResultPrep();
+  if (!shots.length) { $('result').hidden = true; $('navHint').hidden = true; return; }
   current = Math.max(0, Math.min(i, shots.length - 1));
   const file = resultFile = shots[current].file;
   resultUrl = URL.createObjectURL(file);
@@ -1838,11 +1846,14 @@ function showShot(i) {
   else info += ' Máy này không hỗ trợ chia sẻ file, hãy dùng "Lưu vào máy".';
   if (file.type.includes('webm')) info += ' Video WebM không lưu được vào Ảnh; hãy lưu vào Tệp.';
   info += isVideo ? ' Video giữ nguyên bản ghi, không nén lại.' : ` Chất lượng khi lưu: ${saveQualityLabel()}.`;
+  if (shots.length > 1) info += ' Thư viện còn mục khác: vuốt ngang qua lại trên ảnh để lướt nhanh.';
   $('resultInfo').textContent = info;
   refreshStorageInfo();
   $('shotPos').textContent = `${current + 1}/${shots.length}`;
+  $('navHint').hidden = shots.length < 2;
   $('prevBtn').disabled = current === 0; $('nextBtn').disabled = current === shots.length - 1;
   $('result').hidden = false;
+  scheduleResultPrep();
 }
 const showResult = file => addShot(file);
 
@@ -1864,9 +1875,10 @@ function exportedName(file) {
   const base = (file.name || 'DauAnh').replace(/\.[^.]+$/, '');
   return base + '.jpg';
 }
-async function exportPhotoFile(file) {
-  const mode = ['best', 'balanced', 'small'].includes(opts.saveQuality) ? opts.saveQuality : 'best';
-  if (mode === 'best' || file.type.includes('webm')) return file;
+async function exportPhotoFile(file, modeOverride) {
+  const reqMode = modeOverride === undefined ? opts.saveQuality : modeOverride;
+  const mode = ['best', 'balanced', 'small'].includes(reqMode) ? reqMode : 'best';
+  if (mode === 'best' || file.type.includes('webm') || !file.type.startsWith('image/')) return file;
   const target = mode === 'small' ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
   if (file.size <= target) return file;
   const img = await loadImageFile(file);
@@ -1903,29 +1915,30 @@ async function exportPhotoFile(file) {
   if (!blob) return file;
   return new File([blob], exportedName(file), { type: 'image/jpeg', lastModified: Date.now() });
 }
-async function exportForSave(file) {
+async function exportForSave(file, modeOverride) {
   if (!file) return null;
-  if (file.type.startsWith('video')) return file;
-  if (file.type.startsWith('image')) return await exportPhotoFile(file);
-  return file;
+  if (!file.type.startsWith('image')) return file;
+  return await exportPhotoFile(file, modeOverride);
 }
 async function getExportFile() {
   if (!resultFile || exporting) return null;
   exporting = true;
   const isImage = resultFile.type.startsWith('image/');
   const mode = opts.saveQuality || 'best';
-  if (isImage && mode !== 'best') toast('Đang tối ưu file theo mức ' + saveQualityLabel(mode) + '…');
-  try { return await exportForSave(resultFile); }
+  if (isImage && mode !== 'best' && needsExport(resultFile, mode)) toast('Đang tối ưu file theo mức ' + saveQualityLabel(mode) + '…');
+  try { return await exportForSave(resultFile, mode); }
   catch { toast('Không tạo được file lưu, hãy thử lại.'); return null; }
   finally { exporting = false; }
 }
-function directFileForSave(file) {
+function modeTargetBytes(mode) { return mode === 'small' ? 4 * 1024 * 1024 : 8 * 1024 * 1024; }
+function directFileForSave(file, mode = opts.saveQuality || 'best') {
   if (!file || !file.type.startsWith('image/')) return true;
   if (file.type.includes('webm')) return true;
-  const mode = opts.saveQuality || 'best';
   if (mode === 'best') return true;
-  const target = mode === 'small' ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
-  return file.size <= target;
+  return file.size <= modeTargetBytes(mode);
+}
+function needsExport(file, mode = opts.saveQuality || 'best') {
+  return !!file && file.type.startsWith('image/') && !file.type.includes('webm') && !directFileForSave(file, mode);
 }
 function triggerDownload(f) {
   const url = URL.createObjectURL(f);
@@ -1934,36 +1947,453 @@ function triggerDownload(f) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
-$('galleryBtn').onclick = () => shots.length ? showShot(0) : toast('Chưa có ảnh nào. Bấm nút tròn để chụp.');
+/* ---------- Chuẩn bị file xuất sẵn (giảm mất quyền thao tác trên iOS) ---------- */
+const resultPrep = { key: '', files: null, promise: null };
+function resetResultPrep() { resultPrep.key = ''; resultPrep.files = null; resultPrep.promise = null; }
+function resultPrepKey(file, mode) {
+  const shot = shots[current];
+  return `${mode}|${shot ? shot.id : 0}|${file.name}|${file.size}|${file.lastModified || 0}`;
+}
+function startResultPrep() {
+  const f = resultFile, mode = opts.saveQuality || 'best';
+  if (!f || !needsExport(f, mode)) return null;
+  const key = resultPrepKey(f, mode);
+  if (resultPrep.key === key && (resultPrep.files || resultPrep.promise)) return resultPrep;
+  resultPrep.key = key; resultPrep.files = null; resultPrep.promise = null;
+  const st = resultPrep;
+  const p = exportPhotoFile(f, mode).then(out => {
+    if (st.key === key) { st.files = out; st.promise = null; }
+    return out;
+  }).catch(err => {
+    if (st.key === key) { st.key = ''; st.files = null; st.promise = null; }
+    throw err;
+  });
+  st.promise = p; p.catch(() => {});
+  return st;
+}
+function scheduleResultPrep() {
+  resetResultPrep();
+  const f = resultFile, mode = opts.saveQuality || 'best';
+  if (!f || $('result').hidden || !needsExport(f, mode)) return;
+  // Chuẩn bị file nền ngay khi mở kết quả để nút Chia sẻ gọi navigator.share ngay trong thao tác người dùng.
+  setTimeout(() => {
+    if (resultFile === f && (opts.saveQuality || 'best') === mode && !$('result').hidden) startResultPrep();
+  }, 80);
+}
+function resetResultButtons() {
+  const d = $('downloadBtn'), s = $('shareBtn');
+  if (d) { d.textContent = 'Lưu vào máy'; d.disabled = false; d.removeAttribute('aria-busy'); delete d.dataset.idleLabel; }
+  if (s) { s.textContent = 'Chia sẻ'; s.disabled = false; s.removeAttribute('aria-busy'); delete s.dataset.idleLabel; }
+}
+function setBtnBusy(btn, busyText) {
+  if (!btn) return;
+  if (busyText) {
+    if (btn.dataset.idleLabel === undefined) btn.dataset.idleLabel = btn.textContent;
+    btn.textContent = busyText; btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+  } else {
+    if (btn.dataset.idleLabel !== undefined) { btn.textContent = btn.dataset.idleLabel; delete btn.dataset.idleLabel; }
+    btn.disabled = false; btn.removeAttribute('aria-busy');
+  }
+}
+function callShare(files, afterWait) {
+  if (!files || !files.length) { toast('Không có file để chia sẻ.'); return; }
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files })) {
+    toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return;
+  }
+  const retryMsg = 'File đã sẵn sàng — bấm "Chia sẻ" lần nữa để mở bảng chia sẻ.';
+  const failMsg = 'Không chia sẻ được, hãy bấm "Lưu vào máy".';
+  const onErr = err => {
+    if (err && err.name === 'AbortError') return;
+    if (afterWait && err && (err.name === 'NotAllowedError' || err.name === 'InvalidStateError')) { toast(retryMsg); return; }
+    toast(failMsg);
+  };
+  try {
+    const p = navigator.share({ files, title: files.length === 1 ? files[0].name : `DA Stamp · ${files.length} mục` });
+    if (p && p.catch) p.catch(onErr);
+  } catch (err) { onErr(err); }
+}
+
+/* ---------- Kết quả: Lưu vào máy / Chia sẻ / Xóa ---------- */
 $('prevBtn').onclick = () => showShot(current - 1);
 $('nextBtn').onclick = () => showShot(current + 1);
 $('deleteBtn').onclick = () => {
   if (!shots[current] || !confirm('Xóa mục này khỏi thư viện của app?')) return;
   const [old] = shots.splice(current, 1);
+  thumbCache.delete(old.id);
   dbRun('readwrite', s => s.delete(old.id)); updateThumb(); showShot(current);
   refreshStorageInfo();
 };
-$('discardBtn').onclick = () => { $('result').hidden = true; releasePreview(); refreshStorageInfo(); };
-$('shareBtn').onclick = async () => {
-  if (!resultFile || exporting) return;
-  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [resultFile] })) {
-    toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".');
-    return;
+$('discardBtn').onclick = () => {
+  $('result').hidden = true; releasePreview(); resetResultButtons(); resetResultPrep();
+  refreshStorageInfo();
+};
+$('shareBtn').onclick = () => {
+  if (!resultFile) return;
+  const f0 = resultFile, mode = opts.saveQuality || 'best', btn = $('shareBtn');
+  if (!navigator.share || !navigator.canShare) { toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return; }
+  if (directFileForSave(f0, mode)) {
+    if (!navigator.canShare({ files: [f0] })) { toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return; }
+    callShare([f0], false); return;
   }
-  let f = resultFile;
-  if (!directFileForSave(f)) { f = await getExportFile(); if (!f) return; }
-  navigator.share({ files: [f], title: f.name }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Lưu vào máy".'); });
+  const st = startResultPrep();
+  if (!st) { callShare([f0], false); return; }
+  if (st.files) { callShare([st.files], false); return; }
+  // Chưa chuẩn bị xong: chờ rồi gọi chia sẻ (một số trình duyệt sẽ yêu cầu bấm lại — có thông báo).
+  setBtnBusy(btn, 'Đang chuẩn bị…');
+  st.promise.then(file => {
+    if (resultFile === f0) setBtnBusy(btn, null);
+    if (resultFile !== f0) return;
+    callShare([file], true);
+  }).catch(() => {
+    if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); }
+  });
 };
 $('downloadBtn').onclick = async () => {
-  if (!resultFile || exporting) return;
-  let f = resultFile;
-  if (!directFileForSave(f)) { f = await getExportFile(); if (!f) return; }
+  if (!resultFile) return;
+  const f0 = resultFile, mode = opts.saveQuality || 'best', btn = $('downloadBtn');
+  let f = f0;
+  if (!directFileForSave(f0, mode)) {
+    const st = startResultPrep();
+    if (st && !st.files) {
+      setBtnBusy(btn, 'Đang chuẩn bị…');
+      try { f = await st.promise; }
+      catch { if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); } return; }
+      if (resultFile === f0) setBtnBusy(btn, null);
+      if (resultFile !== f0) return;
+    } else if (st && st.files) f = st.files;
+  }
   triggerDownload(f);
   toast(`Đã lưu ${f.name} (${fmtBytes(f.size)}) vào mục Tải xuống/Tệp.`);
 };
 $('storageRefreshBtn').onclick = () => {
   ensurePersistentStorage().then(() => toast('Đã kiểm tra dung lượng và xin lưu bền.'));
 };
+
+/* ---------- Thư viện dạng lưới + chọn nhiều ---------- */
+const thumbCache = new Map();
+let libSelecting = false, libRenderToken = 0, libBusy = false;
+const libSelected = new Set();
+const libPrep = { key: '', files: null, promise: null, timer: 0 };
+
+async function thumbForShot(shot) {
+  if (!shot.file.type.startsWith('image/')) return '';
+  if (thumbCache.has(shot.id)) return thumbCache.get(shot.id);
+  const url = URL.createObjectURL(shot.file);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const k = Math.min(1, 220 / Math.max(img.naturalWidth || 1, img.naturalHeight || 1));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.naturalWidth * k)); c.height = Math.max(1, Math.round(img.naturalHeight * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const data = c.toDataURL('image/jpeg', 0.72);
+    if (thumbCache.size >= 400) thumbCache.delete(thumbCache.keys().next().value);
+    thumbCache.set(shot.id, data);
+    return data;
+  } catch { return ''; }
+  finally { URL.revokeObjectURL(url); }
+}
+function fmtShotDate(ts) {
+  const d = new Date(Number(ts) || Date.now());
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function selectedShotsNewestFirst() { return shots.filter(s => libSelected.has(s.id)); }
+function libSelKey(mode, list) { return mode + '|' + list.map(s => s.id + ':' + s.file.size).join(','); }
+function resetLibPrep() {
+  clearTimeout(libPrep.timer); libPrep.timer = 0;
+  libPrep.key = ''; libPrep.files = null; libPrep.promise = null;
+}
+function needsLibPrep(list, mode) { return list.some(s => needsExport(s.file, mode)); }
+function startLibPrep() {
+  const list = selectedShotsNewestFirst(), mode = opts.saveQuality || 'best';
+  if (!list.length) return null;
+  if (!needsLibPrep(list, mode)) { resetLibPrep(); return null; }
+  const key = libSelKey(mode, list);
+  if (libPrep.key === key && (libPrep.files || libPrep.promise)) return libPrep;
+  clearTimeout(libPrep.timer); libPrep.timer = 0;
+  libPrep.key = key; libPrep.files = null; libPrep.promise = null;
+  const st = libPrep, out = [];
+  let chain = Promise.resolve();
+  for (const sh of list) {
+    chain = chain.then(async () => {
+      if (st.key !== key) throw new Error('stale');
+      const f = directFileForSave(sh.file, mode) ? sh.file : await exportPhotoFile(sh.file, mode);
+      if (st.key !== key) throw new Error('stale');
+      out.push(f);
+      st.files = out.slice();
+    });
+  }
+  const p = chain.then(() => { if (st.key === key) { st.files = out.slice(); st.promise = null; } return out.slice(); })
+    .catch(err => {
+      if (st.key === key) { st.key = ''; st.files = null; st.promise = null; }
+      throw err;
+    });
+  st.promise = p; p.catch(() => {});
+  return st;
+}
+function scheduleLibPrep(delay = 300) {
+  clearTimeout(libPrep.timer); libPrep.timer = 0;
+  const list = selectedShotsNewestFirst(), mode = opts.saveQuality || 'best';
+  if (!list.length || !needsLibPrep(list, mode)) { resetLibPrep(); return; }
+  const key = libSelKey(mode, list);
+  if (libPrep.key === key && (libPrep.files || libPrep.promise)) return;
+  libPrep.timer = setTimeout(() => {
+    libPrep.timer = 0;
+    if ($('library').hidden || !libSelecting) return;
+    const cur = selectedShotsNewestFirst();
+    if (libSelKey(opts.saveQuality || 'best', cur) !== key || libPrep.key === key) return;
+    startLibPrep();
+  }, delay);
+}
+function setLibBusy(busyId, busyText) {
+  libBusy = !!busyId;
+  $('libSelectBtn').disabled = libBusy; $('libCloseBtn').disabled = libBusy; $('libSelectAllBtn').disabled = libBusy;
+  const ids = ['libShareBtn', 'libSaveBtn', 'libDeleteBtn'];
+  for (const id of ids) {
+    const b = $(id);
+    if (libBusy) { b.disabled = true; }
+    else {
+      if (b.dataset.idleLabel !== undefined) { b.textContent = b.dataset.idleLabel; delete b.dataset.idleLabel; }
+      b.removeAttribute('aria-busy');
+    }
+  }
+  if (libBusy && busyId) {
+    const b = $(busyId);
+    if (b.dataset.idleLabel === undefined) b.dataset.idleLabel = b.textContent;
+    b.textContent = busyText; b.setAttribute('aria-busy', 'true');
+  }
+  if (!libBusy) updateLibSelectionUI();
+}
+function updateLibSelectionUI() {
+  const grid = $('libGrid'), total = shots.length, n = libSelected.size;
+  grid.classList.toggle('selecting', libSelecting);
+  grid.querySelectorAll('.libTile').forEach(t => {
+    const on = libSelected.has(Number(t.dataset.id));
+    t.classList.toggle('sel', on); t.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
+  $('libSelectBtn').textContent = libSelecting ? 'Hủy chọn' : 'Chọn';
+  $('libSelectAllBtn').hidden = !libSelecting || !total;
+  $('libSelectAllBtn').textContent = total && n === total ? 'Bỏ chọn tất cả' : 'Chọn tất cả';
+  $('libCount').textContent = total === 0 ? '0 mục'
+    : libSelecting ? (n ? `Đã chọn ${n}/${total} mục` : `Chạm vào từng mục để chọn (${total} mục)`)
+    : `${total} mục · chạm ảnh để xem, vuốt ngang để lướt`;
+  $('libActions').hidden = !libSelecting;
+  for (const [id, label] of [['libShareBtn', 'Chia sẻ'], ['libSaveBtn', 'Lưu'], ['libDeleteBtn', 'Xóa']]) {
+    const b = $(id);
+    if (!libBusy) b.textContent = n ? `${label} (${n})` : label;
+    b.disabled = libBusy || !n;
+  }
+}
+async function fillLibThumbs(token) {
+  const tiles = [...$('libGrid').querySelectorAll('.libTile')];
+  let i = 0;
+  const worker = async () => {
+    while (i < tiles.length && token === libRenderToken) {
+      const tile = tiles[i++], idx = Number(tile.dataset.idx), shot = shots[idx];
+      if (!shot || shot.file.type.startsWith('video')) continue;
+      const url = await thumbForShot(shot);
+      if (token !== libRenderToken) return;
+      const img = tile.querySelector('img');
+      if (img && url && shot.id === Number(tile.dataset.id)) img.src = url;
+    }
+  };
+  await Promise.all([worker(), worker()]);
+}
+function renderLibrary() {
+  const grid = $('libGrid'), total = shots.length;
+  const token = ++libRenderToken;
+  if (libSelected.size) { for (const id of [...libSelected]) if (!shots.some(s => s.id === id)) libSelected.delete(id); }
+  if (!total) { libSelecting = false; libSelected.clear(); resetLibPrep(); }
+  $('libEmpty').hidden = total > 0;
+  grid.hidden = total === 0;
+  const frag = document.createDocumentFragment();
+  shots.forEach((s, idx) => {
+    const tile = document.createElement('button');
+    const isVideo = s.file.type.startsWith('video');
+    tile.type = 'button';
+    tile.className = 'libTile';
+    tile.dataset.id = String(s.id); tile.dataset.idx = String(idx);
+    tile.setAttribute('aria-label', `${isVideo ? 'Video' : 'Ảnh'} ${idx + 1}, ${fmtShotDate(s.createdAt)}`);
+    const check = Object.assign(document.createElement('span'), { className: 'tileCheck', textContent: '✓' });
+    const ph = Object.assign(document.createElement('span'), { className: 'tilePh', textContent: isVideo ? 'Video' : 'Ảnh' });
+    const meta = Object.assign(document.createElement('span'), { className: 'tileMeta', textContent: (isVideo ? '▶ ' : '') + fmtShotDate(s.createdAt) });
+    tile.append(ph, meta, check);
+    if (!isVideo) {
+      const img = document.createElement('img'); img.alt = ''; img.decoding = 'async'; img.hidden = true;
+      img.addEventListener('load', () => { if (tile.isConnected) { img.hidden = false; ph.hidden = true; } });
+      tile.insertBefore(img, ph);
+    }
+    frag.appendChild(tile);
+  });
+  grid.replaceChildren(frag);
+  updateLibSelectionUI();
+  if (total) fillLibThumbs(token);
+}
+function openLibrary() {
+  if (!shots.length) { toast('Chưa có ảnh nào. Bấm nút tròn để chụp.'); return; }
+  libSelecting = false; libSelected.clear(); libBusy = false; resetLibPrep();
+  $('library').hidden = false;
+  const p = $('library').querySelector('.panel'); if (p) p.scrollTop = 0;
+  renderLibrary();
+}
+function closeLibrary() {
+  $('library').hidden = true;
+  libSelecting = false; libSelected.clear(); libRenderToken++; libBusy = false; resetLibPrep();
+}
+$('galleryBtn').onclick = openLibrary;
+$('libCloseBtn').onclick = closeLibrary;
+$('libSelectBtn').onclick = () => {
+  if (libBusy) return;
+  libSelecting = !libSelecting;
+  if (!libSelecting) libSelected.clear();
+  resetLibPrep();
+  updateLibSelectionUI();
+};
+$('libSelectAllBtn').onclick = () => {
+  if (libBusy) return;
+  if (libSelected.size === shots.length) libSelected.clear(); else shots.forEach(s => libSelected.add(s.id));
+  updateLibSelectionUI();
+  scheduleLibPrep();
+};
+$('libGrid').addEventListener('click', e => {
+  if (libBusy) return;
+  const tile = e.target.closest('.libTile'); if (!tile) return;
+  const idx = shots.findIndex(s => String(s.id) === tile.dataset.id);
+  if (idx < 0) return;
+  if (libSelecting) {
+    const id = shots[idx].id;
+    if (libSelected.has(id)) libSelected.delete(id); else libSelected.add(id);
+    updateLibSelectionUI();
+    scheduleLibPrep();
+  } else {
+    closeLibrary();
+    showShot(idx);
+  }
+});
+$('libDeleteBtn').onclick = async () => {
+  if (libBusy) return;
+  const ids = [...libSelected], n = ids.length; if (!n) return;
+  if (!confirm(`Xóa ${n} mục đã chọn khỏi thư viện của app? Thao tác này không thể hoàn tác.`)) return;
+  setLibBusy('libDeleteBtn', 'Đang xóa…');
+  const ok = await dbRun('readwrite', s => { ids.forEach(id => s.delete(id)); return true; });
+  shots = shots.filter(s => !ids.includes(s.id));
+  ids.forEach(id => { libSelected.delete(id); thumbCache.delete(id); });
+  resetLibPrep(); updateThumb(); refreshStorageInfo();
+  if (!shots.length) libSelecting = false;
+  setLibBusy(null);
+  renderLibrary();
+  toast(ok ? `Đã xóa ${n} mục khỏi thư viện app.` : `Đã xóa ${n} mục khỏi phiên này nhưng không ghi được vào bộ nhớ app.`);
+};
+$('libShareBtn').onclick = () => {
+  if (libBusy) return;
+  const list = selectedShotsNewestFirst(), mode = opts.saveQuality || 'best';
+  if (!list.length) return;
+  const key = libSelKey(mode, list);
+  if (!needsLibPrep(list, mode)) { callShare(list.map(s => s.file), false); return; }
+  if (libPrep.key === key && libPrep.files && libPrep.files.length === list.length) { callShare(libPrep.files.slice(), false); return; }
+  setLibBusy('libShareBtn', 'Đang chuẩn bị…');
+  const st = startLibPrep();
+  if (!st || !st.promise) { setLibBusy(null); return; }
+  st.promise.then(files => {
+    setLibBusy(null);
+    if ($('library').hidden) return;
+    const cur = selectedShotsNewestFirst();
+    if (libSelKey(opts.saveQuality || 'best', cur) !== key) return;
+    callShare(files, true);
+  }).catch(() => {
+    setLibBusy(null);
+    toast('Không tạo được file lưu cho một số mục, hãy thử lại.');
+  });
+};
+$('libSaveBtn').onclick = async () => {
+  if (libBusy) return;
+  const list = selectedShotsNewestFirst(), mode = opts.saveQuality || 'best';
+  if (!list.length) return;
+  setLibBusy('libSaveBtn', 'Đang lưu…');
+  let ok = 0, total = 0;
+  for (const sh of list) {
+    try {
+      const f = directFileForSave(sh.file, mode) ? sh.file : await exportPhotoFile(sh.file, mode);
+      triggerDownload(f); ok++; total += f.size;
+      if (list.length > 1) await new Promise(r => setTimeout(r, 260));
+    } catch {}
+  }
+  setLibBusy(null);
+  if (!ok) { toast('Không tạo được file lưu, hãy thử lại.'); return; }
+  let msg = `Đã gửi ${ok}/${list.length} file (${fmtBytes(total)}) tới mục Tải xuống/Tệp.`;
+  if (list.length > 1) msg += ' Nếu trình duyệt chỉ lưu 1 file, hãy bấm "Chia sẻ" hoặc lưu từng mục.';
+  toast(msg);
+};
+
+/* ---------- Vuốt ngang trên ảnh để lướt mục ---------- */
+let swipe = null;
+const pv = $('preview');
+pv.addEventListener('dragstart', e => e.preventDefault());
+pv.addEventListener('pointerdown', e => {
+  if (!e.isPrimary) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  if ($('result').hidden || shots.length < 2 || swipe) return;
+  swipe = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, t0: performance.now(), active: false, from: current };
+});
+pv.addEventListener('pointermove', e => {
+  if (!swipe || e.pointerId !== swipe.id) return;
+  const dx = e.clientX - swipe.x0, dy = e.clientY - swipe.y0;
+  if (!swipe.active) {
+    if (Math.abs(dx) < 9 && Math.abs(dy) < 9) return;
+    if (Math.abs(dy) >= Math.abs(dx)) { swipe = null; return; }
+    swipe.active = true;
+    try { pv.setPointerCapture(e.pointerId); } catch {}
+    const media = pv.firstElementChild; if (media) media.classList.add('swipeMove');
+  }
+  swipe.dx = dx;
+  const atEdge = (dx > 0 && current === 0) || (dx < 0 && current === shots.length - 1);
+  const media = pv.firstElementChild;
+  if (media) media.style.transform = `translateX(${atEdge ? dx * 0.26 : dx}px)`;
+  if (e.cancelable) e.preventDefault();
+});
+function finishSwipe(e, cancelled) {
+  if (!swipe || (e && e.pointerId !== swipe.id)) return;
+  const s = swipe; swipe = null;
+  if (!s.active) return;
+  const media = pv.firstElementChild;
+  const dx = s.dx, dt = Math.max(1, performance.now() - s.t0), vx = dx / dt;
+  const threshold = Math.max(40, Math.min(90, pv.clientWidth * 0.16));
+  let dir = 0;
+  if (!cancelled) {
+    if (dx <= -threshold || (vx < -0.5 && dx <= -18)) dir = 1;   // vuốt sang trái → mục cũ hơn
+    else if (dx >= threshold || (vx > 0.5 && dx >= 18)) dir = -1; // vuốt sang phải → mục mới hơn
+  }
+  const target = s.from + dir;
+  if (media) media.classList.remove('swipeMove');
+  if (dir && target >= 0 && target < shots.length) {
+    if (media) {
+      media.classList.add('swipeSnap');
+      media.style.transform = `translateX(${dir > 0 ? -Math.max(pv.clientWidth, 240) : Math.max(pv.clientWidth, 240)}px)`;
+    }
+    setTimeout(() => {
+      if (!$('result').hidden && shots[s.from] && current === s.from) showShot(target);
+    }, 140);
+  } else if (media) {
+    media.classList.add('swipeSnap');
+    media.style.transform = 'translateX(0)';
+    setTimeout(() => { media.classList.remove('swipeSnap'); if (media.isConnected) media.style.transform = ''; }, 190);
+  }
+}
+pv.addEventListener('pointerup', e => finishSwipe(e, false));
+pv.addEventListener('pointercancel', e => finishSwipe(e, true));
+
+/* Bàn phím: ← mới hơn, → cũ hơn, Esc đóng lớp đang mở */
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    if (!$('library').hidden) { closeLibrary(); return; }
+    if (!$('result').hidden && $('guide').hidden && $('settings').hidden) {
+      $('result').hidden = true; releasePreview(); resetResultButtons(); resetResultPrep(); refreshStorageInfo();
+    }
+    return;
+  }
+  if ($('result').hidden || !$('library').hidden || !$('guide').hidden || !$('settings').hidden) return;
+  if (e.key === 'ArrowLeft') { e.preventDefault(); if (current > 0) showShot(current - 1); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); if (current < shots.length - 1) showShot(current + 1); }
+});
 dbRun('readonly', s => s.getAll()).then(rows => {
   if (!Array.isArray(rows)) return;
   const old = rows.sort((a, b) => b.id - a.id).map(r => ({ id: r.id, file: new File([r.blob], r.name, { type: r.type }), createdAt: r.createdAt || r.id }));
@@ -2007,14 +2437,14 @@ $('removeLogo').onclick = () => {
 
 /* ---------- Hướng dẫn sử dụng ---------- */
 const GUIDE_VERSION = 20;
-const APP_VERSION = 22;
+const APP_VERSION = 23;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v22: tách 2 nút — "Lưu vào máy" tải file về Tải xuống/Tệp, "Chia sẻ" mở bảng chia sẻ (iPhone chọn Lưu hình ảnh/Lưu video để vào Thư viện Ảnh). Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v23: Thư viện dạng lưới + chọn nhiều để Chia sẻ/Lưu/Xóa hàng loạt; vuốt ngang trên ảnh để lướt qua lại; ghi chú/địa chỉ nhanh; sao lưu cài đặt (.json). Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
@@ -2045,7 +2475,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('guide'
 
 /* ---------- Giao diện & Đồng bộ tùy chỉnh ---------- */
 let toastTimer;
-function toast(msg) { $('toast').textContent = msg; $('toast').hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(() => $('toast').hidden = true, 3200); }
+function toast(msg) {
+  $('toast').textContent = msg;
+  $('toast').hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { $('toast').hidden = true; }, Math.max(3200, 1800 + String(msg).length * 38));
+}
 
 function toLocalInputStr(d) {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
@@ -2100,7 +2535,216 @@ function syncControls() {
   renderLenses();
   updatePreviewLook();
   updateGpsParsedInfo();
+  renderPresets();
+  backupStats();
 }
+
+/* ---------- Mẫu ghi chú / địa chỉ nhanh ---------- */
+function sanitizeNotePresets(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const x of v) {
+    if (typeof x !== 'string' && typeof x !== 'number') continue;
+    const s = String(x).trim().slice(0, 80);
+    if (s && !out.includes(s)) out.push(s);
+    if (out.length >= NOTE_PRESET_MAX) break;
+  }
+  return out;
+}
+function sanitizeAddrPresets(v) {
+  if (!Array.isArray(v)) return [];
+  const out = [];
+  for (const x of v) {
+    if (!x || typeof x !== 'object') continue;
+    const addr = String(x.addr == null ? '' : x.addr).trim().slice(0, 160);
+    const house = String(x.house == null ? '' : x.house).trim().slice(0, 120);
+    if (!addr && !house) continue;
+    if (!out.some(p => p.addr === addr && p.house === house)) out.push({ addr, house });
+    if (out.length >= ADDR_PRESET_MAX) break;
+  }
+  return out;
+}
+function renderPresets() {
+  const nw = $('notePresets'), aw = $('addrPresets');
+  if (nw) {
+    nw.replaceChildren(...notePresets.map((text, i) => {
+      const item = document.createElement('span'); item.className = 'presetItem';
+      const use = Object.assign(document.createElement('button'), { type: 'button', className: 'presetUse', textContent: text, title: 'Điền ghi chú: ' + text });
+      use.dataset.noteIdx = String(i);
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'presetDel', textContent: '×', title: 'Xóa mẫu ghi chú', 'aria-label': 'Xóa mẫu ghi chú ' + text });
+      del.dataset.noteDel = String(i);
+      item.append(use, del); return item;
+    }));
+  }
+  if (aw) {
+    aw.replaceChildren(...addrPresets.map((p, i) => {
+      const label = p.addr || p.house;
+      const item = document.createElement('span'); item.className = 'presetItem';
+      const use = Object.assign(document.createElement('button'), { type: 'button', className: 'presetUse', textContent: label, title: 'Điền địa chỉ: ' + label });
+      use.dataset.addrIdx = String(i);
+      const del = Object.assign(document.createElement('button'), { type: 'button', className: 'presetDel', textContent: '×', title: 'Xóa mẫu địa chỉ', 'aria-label': 'Xóa mẫu địa chỉ ' + label });
+      del.dataset.addrDel = String(i);
+      item.append(use, del); return item;
+    }));
+  }
+}
+function saveNotePresetsStore() { notePresets = sanitizeNotePresets(notePresets); store.set('notePresets', notePresets); renderPresets(); backupStats(); }
+function saveAddrPresetsStore() { addrPresets = sanitizeAddrPresets(addrPresets); store.set('addrPresets', addrPresets); renderPresets(); backupStats(); }
+function applyNotePreset(i) {
+  const text = notePresets[i]; if (text == null) return;
+  note = text; store.set('note', note); $('note').value = note; lastKey = '';
+  toast('Đã điền ghi chú: ' + text);
+}
+function applyAddrPreset(i) {
+  const p = addrPresets[i]; if (!p) return;
+  addrOverride = p.addr || ''; houseOverride = p.house || '';
+  store.set('addrOverride', addrOverride); store.set('houseOverride', houseOverride);
+  $('addrOverride').value = addrOverride; $('houseOverride').value = houseOverride;
+  lastKey = ''; updateGpsParsedInfo();
+  if (!addrOverride.trim() && pos) { geoNext = 0; reverseGeocode(false); }
+  toast('Đã điền địa chỉ thường dùng' + (addrOverride.trim() ? ' (đánh dấu địa chỉ tự nhập trên ảnh).' : '.'));
+}
+$('notePresets').onclick = e => {
+  const del = e.target.closest('[data-note-del]'), use = e.target.closest('[data-note-idx]');
+  if (del) { const i = Number(del.dataset.noteDel); const t = notePresets[i]; notePresets.splice(i, 1); saveNotePresetsStore(); toast('Đã xóa mẫu ghi chú' + (t ? ': ' + t : '.')); return; }
+  if (use) applyNotePreset(Number(use.dataset.noteIdx));
+};
+$('saveNotePresetBtn').onclick = () => {
+  const t = note.trim();
+  if (!t) { toast('Nhập ghi chú trước rồi bấm lưu làm mẫu.'); $('note').focus(); return; }
+  if (notePresets.includes(t)) { toast('Ghi chú này đã có trong mẫu.'); return; }
+  if (notePresets.length >= NOTE_PRESET_MAX) { toast(`Đã đủ ${NOTE_PRESET_MAX} mẫu ghi chú; xóa bớt một mẫu trước.`); return; }
+  notePresets.push(t); saveNotePresetsStore(); toast('Đã lưu mẫu ghi chú: ' + t);
+};
+$('addrPresets').onclick = e => {
+  const del = e.target.closest('[data-addr-del]'), use = e.target.closest('[data-addr-idx]');
+  if (del) { const i = Number(del.dataset.addrDel); addrPresets.splice(i, 1); saveAddrPresetsStore(); toast('Đã xóa mẫu địa chỉ.'); return; }
+  if (use) applyAddrPreset(Number(use.dataset.addrIdx));
+};
+$('saveAddrPresetBtn').onclick = () => {
+  const addr = addrOverride.trim(), house = houseOverride.trim();
+  if (!addr && !house) { toast('Nhập địa chỉ (hoặc số nhà/đường) trước rồi bấm lưu làm mẫu.'); $('addrOverride').focus(); return; }
+  if (addrPresets.some(p => p.addr === addr && p.house === house)) { toast('Địa chỉ này đã có trong mẫu.'); return; }
+  if (addrPresets.length >= ADDR_PRESET_MAX) { toast(`Đã đủ ${ADDR_PRESET_MAX} mẫu địa chỉ; xóa bớt một mẫu trước.`); return; }
+  addrPresets.push({ addr, house }); saveAddrPresetsStore(); toast('Đã lưu mẫu địa chỉ.');
+};
+
+/* ---------- Sao lưu / Khôi phục cài đặt (.json) ---------- */
+const ACCENT_CHOICES = ['#ffd60a', '#ffffff', '#64d2ff', '#ff9f0a', '#30d158'];
+function pickOne(v, list, d) { return list.includes(v) ? v : d; }
+function enforceLockedOpts(o) { o.stampMode = 'stamp'; o.lockStampMode = true; o.autoSave = false; return o; }
+function sanitizeOptsForRestore(raw) {
+  const d = DEFAULT_OPTS, out = Object.assign({}, d);
+  if (!raw || typeof raw !== 'object') return enforceLockedOpts(out);
+  for (const k of Object.keys(d)) {
+    if (!(k in raw)) continue;
+    const dv = d[k], v = raw[k];
+    if (typeof dv === 'boolean') { if (typeof v === 'boolean') out[k] = v; }
+    else if (typeof dv === 'number') { const n = Number(v); if (Number.isFinite(n)) out[k] = n; }
+    else if (typeof dv === 'string') { if (typeof v === 'string') out[k] = v; }
+  }
+  out.stampStyle = pickOne(out.stampStyle, ['split', 'classic'], d.stampStyle);
+  out.timeFmt = pickOne(out.timeFmt, ['24s', '24m', '12s', '12m'], d.timeFmt);
+  out.dateFmt = pickOne(out.dateFmt, ['longvn', 'full', 'short', 'plain', 'iso'], d.dateFmt);
+  out.coordFmt = pickOne(out.coordFmt, ['vn', 'dec'], d.coordFmt);
+  out.logoSize = pickOne(out.logoSize, ['sm', 'md', 'lg'], d.logoSize);
+  out.stampPos = pickOne(out.stampPos, ['bl', 'br', 'tl', 'tr'], d.stampPos);
+  out.stampBg = pickOne(out.stampBg, ['soft', 'card', 'none'], d.stampBg);
+  out.accent = pickOne(out.accent, ACCENT_CHOICES, d.accent);
+  out.res = pickOne(out.res, ['1080', '1440', '2160'], d.res);
+  out.saveQuality = pickOne(out.saveQuality, ['best', 'balanced', 'small'], 'best');
+  out.stampScale = Math.round(Math.max(70, Math.min(140, numOpt(out.stampScale, 100))) / 5) * 5;
+  out.sharpness = Math.round(Math.max(0, Math.min(100, numOpt(out.sharpness, 25))) / 5) * 5;
+  out.brightness = Math.round(Math.max(50, Math.min(150, numOpt(out.brightness, 100))));
+  out.contrast = Math.round(Math.max(50, Math.min(150, numOpt(out.contrast, 100))));
+  out.saturation = Math.round(Math.max(0, Math.min(200, numOpt(out.saturation, 100))));
+  out.warmth = Math.round(Math.max(-50, Math.min(50, numOpt(out.warmth, 0))));
+  return enforceLockedOpts(out);
+}
+function buildBackup() {
+  const logo = store.get('logo', null);
+  const mp = {};
+  for (const k of Object.keys(DEFAULT_OPTS)) mp[k] = opts[k];
+  return {
+    app: 'DA Stamp', kind: 'dauanh-settings', version: 1, exportedAt: new Date().toISOString(),
+    opts: mp, note, addrOverride, houseOverride,
+    manualTime: (manualTime && typeof manualTime.base === 'number' && typeof manualTime.pickedAt === 'number' && typeof manualTime.input === 'string') ? manualTime : null,
+    notePresets: notePresets.slice(), addrPresets: addrPresets.map(p => ({ addr: p.addr, house: p.house })),
+    logo: typeof logo === 'string' && /^data:image\//.test(logo) ? logo : null
+  };
+}
+function backupFileName() {
+  const d = new Date();
+  return `dauanh-cai-dat-${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}-${pad(d.getHours())}${pad(d.getMinutes())}.json`;
+}
+function backupStats() {
+  const el = $('backupInfo'); if (!el) return;
+  const b = buildBackup();
+  let bytes = 0;
+  try { bytes = new Blob([JSON.stringify(b)]).size; } catch {}
+  el.textContent = `Bản sao lưu hiện tại: ${notePresets.length} mẫu ghi chú, ${addrPresets.length} mẫu địa chỉ, ghi chú ${note.trim() ? 'có' : 'trống'}, logo ${b.logo ? 'có' : 'không'} · khoảng ${fmtBytes(bytes)}.`;
+}
+function exportBackup() {
+  const b = buildBackup();
+  const json = JSON.stringify(b, null, 2);
+  const f = new File([json], backupFileName(), { type: 'application/json' });
+  triggerDownload(f);
+  toast(`Đã xuất bản sao lưu ${f.name} (${fmtBytes(f.size)}). Tệp nằm trong mục Tải xuống/Tệp.`);
+  backupStats();
+}
+function parseBackup(text) {
+  let data;
+  try { data = JSON.parse(text); } catch { return null; }
+  if (!data || typeof data !== 'object' || data.kind !== 'dauanh-settings' || !data.opts || typeof data.opts !== 'object' || Array.isArray(data.opts)) return null;
+  if (data.version !== undefined && Number(data.version) > 1) return null;
+  return data;
+}
+async function applyBackup(b) {
+  Object.assign(opts, sanitizeOptsForRestore(b.opts));
+  store.set('opts', opts);
+  note = typeof b.note === 'string' ? b.note.slice(0, 80) : '';
+  addrOverride = typeof b.addrOverride === 'string' ? b.addrOverride.slice(0, 160) : '';
+  houseOverride = typeof b.houseOverride === 'string' ? b.houseOverride.slice(0, 120) : '';
+  store.set('note', note); store.set('addrOverride', addrOverride); store.set('houseOverride', houseOverride);
+  notePresets = sanitizeNotePresets(b.notePresets); store.set('notePresets', notePresets);
+  addrPresets = sanitizeAddrPresets(b.addrPresets); store.set('addrPresets', addrPresets);
+  const mt = b.manualTime;
+  if (mt && typeof mt === 'object' && typeof mt.base === 'number' && Number.isFinite(mt.base) && typeof mt.input === 'string' && !isNaN(new Date(mt.input).getTime())) {
+    manualTime = { base: mt.base, pickedAt: typeof mt.pickedAt === 'number' && Number.isFinite(mt.pickedAt) ? mt.pickedAt : Date.now(), input: mt.input };
+    store.set('manualTime', manualTime);
+  } else {
+    manualTime = null; store.del('manualTime');
+    if (opts.manualTimeOn) { opts.manualTimeOn = false; store.set('opts', opts); }
+  }
+  if (typeof b.logo === 'string' && /^data:image\//.test(b.logo) && b.logo.length <= 4000000) {
+    const loaded = await setLogo(b.logo);
+    if (loaded) store.set('logo', b.logo);
+    else { store.del('logo'); logoImg = null; logoVersion++; }
+  } else { logoImg = null; logoVersion++; store.del('logo'); }
+  syncControls(); layout(); lastKey = '';
+  if (opts.autoColor) updateAutoColor(false); else updatePreviewLook();
+  const track = stream && stream.getVideoTracks()[0];
+  if (track && !recording) applyCameraTuning(track);
+  if (stream && !recording) startCamera();
+  if (pos && !addrOverride.trim()) { geoNext = 0; reverseGeocode(false); }
+  updateGpsParsedInfo(); backupStats();
+}
+$('backupExportBtn').onclick = exportBackup;
+$('backupImportBtn').onclick = () => $('backupInput').click();
+$('backupInput').onchange = async e => {
+  const file = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!file) return;
+  if (file.size > 6 * 1024 * 1024) { toast('Tệp sao lưu quá lớn (tối đa 6MB).'); return; }
+  let text = '';
+  try { text = await file.text(); } catch { toast('Không đọc được tệp.'); return; }
+  const data = parseBackup(text);
+  if (!data) { toast('Tệp không phải bản sao lưu DA Stamp hợp lệ (.json).'); return; }
+  if (!confirm('Khôi phục cài đặt từ tệp sao lưu? Cài đặt hiện tại sẽ bị thay thế.')) return;
+  try {
+    await applyBackup(data);
+    toast('Đã khôi phục cài đặt từ bản sao lưu.');
+  } catch { toast('Không khôi phục được cài đặt từ tệp này.'); }
+};
 
 document.querySelectorAll('[data-opt]').forEach(el => el.onchange = () => {
   const k = el.dataset.opt;
@@ -2129,6 +2773,11 @@ document.querySelectorAll('[data-opt]').forEach(el => el.onchange = () => {
   if (k === 'autoColor') {
     if (opts.autoColor) updateAutoColor(false); else updatePreviewLook();
   }
+  if (k === 'saveQuality') {
+    scheduleResultPrep();
+    if (libSelecting) scheduleLibPrep(0);
+  }
+  backupStats();
 });
 
 /* Thanh trượt ánh sáng & màu sắc */
@@ -2139,6 +2788,7 @@ document.querySelectorAll('#brightness, #contrast, #saturation, #warmth').forEac
     syncColorControls();
     updatePreviewLook();
     lastKey = '';
+    backupStats();
   };
 });
 
@@ -2170,17 +2820,17 @@ $('manualTime').onchange = e => {
   if (isNaN(d.getTime())) return;
   manualTime = { base: d.getTime(), pickedAt: Date.now(), input: val };
   store.set('manualTime', manualTime);
-  lastKey = '';
+  lastKey = ''; backupStats();
 };
 $('stampScale').oninput = e => {
   opts.stampScale = Number(e.target.value);
   $('stampScaleVal').textContent = opts.stampScale + '%';
-  store.set('opts', opts); lastKey = '';
+  store.set('opts', opts); lastKey = ''; backupStats();
 };
 $('sharpness').oninput = e => {
   opts.sharpness = Number(e.target.value);
   $('sharpnessVal').textContent = opts.sharpness + '%';
-  store.set('opts', opts); updateCamInfo();
+  store.set('opts', opts); updateCamInfo(); backupStats();
 };
 $('sharpness').onchange = () => {
   const track = stream && stream.getVideoTracks()[0];
@@ -2189,20 +2839,21 @@ $('sharpness').onchange = () => {
 document.querySelectorAll('#accentPick button').forEach(b => b.onclick = () => {
   opts.accent = b.dataset.color; store.set('opts', opts); lastKey = '';
   document.querySelectorAll('#accentPick button').forEach(x => x.classList.toggle('on', x === b));
+  backupStats();
 });
 
-$('note').oninput = e => { note = e.target.value; store.set('note', note); lastKey = ''; };
+$('note').oninput = e => { note = e.target.value; store.set('note', note); lastKey = ''; backupStats(); };
 $('note').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('houseOverride').oninput = e => { houseOverride = e.target.value; store.set('houseOverride', houseOverride); lastKey = ''; updateGpsParsedInfo(); };
+$('houseOverride').oninput = e => { houseOverride = e.target.value; store.set('houseOverride', houseOverride); lastKey = ''; updateGpsParsedInfo(); backupStats(); };
 $('houseOverride').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
-$('addrOverride').oninput = e => { addrOverride = e.target.value; store.set('addrOverride', addrOverride); lastKey = ''; updateGpsParsedInfo(); };
+$('addrOverride').oninput = e => { addrOverride = e.target.value; store.set('addrOverride', addrOverride); lastKey = ''; updateGpsParsedInfo(); backupStats(); };
 $('addrOverride').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
 $('clearAddrBtn').onclick = () => {
   addrOverride = ''; houseOverride = '';
   store.del('addrOverride'); store.del('houseOverride');
   $('addrOverride').value = ''; $('houseOverride').value = '';
-  lastKey = ''; updateGpsParsedInfo();
-  if (pos) reverseGeocode(false);
+  lastKey = ''; updateGpsParsedInfo(); backupStats();
+  if (pos) { geoNext = 0; reverseGeocode(false); }
   toast('Đã xóa phần tự nhập, dùng địa chỉ GPS tự động.');
 };
 $('refreshGpsBtn').onclick = forceRefreshGps;
@@ -2218,7 +2869,7 @@ $('resetBtn').onclick = () => {
   toast('Đã khôi phục cài đặt mặc định.');
 };
 
-$('settingsBtn').onclick = () => { updateGpsParsedInfo(); updateCamInfo(); refreshStorageInfo(); $('settings').hidden = false; };
+$('settingsBtn').onclick = () => { updateGpsParsedInfo(); updateCamInfo(); refreshStorageInfo(); renderPresets(); backupStats(); $('settings').hidden = false; };
 $('noteQuickBtn').onclick = () => {
   if (recording) return;
   updateGpsParsedInfo(); updateCamInfo();

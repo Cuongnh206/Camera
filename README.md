@@ -7,6 +7,14 @@
 - Bảng kèm 7 bước dùng app: chế độ đóng dấu (khóa Chế độ 1), vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
 
+## Bản cập nhật v23 · Thư viện lưới, lướt ảnh, mẫu nhanh & sao lưu cài đặt
+- **Thư viện dạng lưới & chọn nhiều:** bấm **Thư viện** để xem toàn bộ ảnh/video dạng lưới (thumbnail tạo lười, có ngày giờ); chạm 1 mục để xem. Nút **Chọn** (hoặc **Chọn tất cả**) cho phép chọn nhiều mục rồi **Chia sẻ (n)** một lần qua bảng chia sẻ, **Lưu (n)** hàng loạt hoặc **Xóa (n)** hàng loạt (có xác nhận).
+- **Lướt ảnh bằng tay:** trong màn hình kết quả, **vuốt ngang** trên ảnh để chuyển mục (vuốt sang trái → cũ hơn, sang phải → mới hơn) kèm hiệu ứng kéo theo tay; nút ‹ Mới hơn / Cũ hơn › và phím ← → vẫn dùng được. Kéo quá ở mục đầu/cuối sẽ bật lại.
+- **Ghi chú nhanh & địa chỉ thường dùng:** lưu mẫu ghi chú (tối đa 12) và mẫu địa chỉ/số nhà (tối đa 8) trong Cài đặt; chạm chip để điền một lần, nút × để xóa mẫu. Mẫu địa chỉ đầy đủ điền vào ô tự nhập, được đánh dấu trên dấu ảnh, dùng được offline và không gọi Nominatim.
+- **Sao lưu / khôi phục cài đặt (.json):** xuất cài đặt dấu, ghi chú, mẫu nhanh, địa chỉ tự nhập, giờ thủ công và logo; khôi phục trên máy/trình duyệt khác (tệp sai định dạng bị từ chối, khóa Chế độ 1 luôn được áp lại). Tệp **không gồm ảnh/video** trong Thư viện.
+- **Gia cố Chia sẻ / Lưu với ảnh lớn:** ảnh vượt mục tiêu ở mức Cân bằng/Tiết kiệm được nén sẵn ngay khi mở kết quả và khi chọn mục trong Thư viện; nếu chưa xong nút hiện **Đang chuẩn bị…**. Nếu trình duyệt mất quyền thao tác sau khi chờ, app báo bấm **Chia sẻ** lần nữa thay vì lỗi im lặng.
+- Lưu ý iPhone: tải nhiều tệp một lần tùy trình duyệt có thể hỏi hoặc chỉ lưu được một phần; khi đó dùng **Chia sẻ** hoặc lưu từng mục. Web/PWA vẫn không thể tự ghi vào Thư viện Ảnh.
+
 ## Bản cập nhật v22 · 2 nút Lưu vào máy & Chia sẻ
 - Kết quả có 2 nút riêng: **Lưu vào máy** tải file trực tiếp về mục Tải xuống/Tệp (không mở bảng chia sẻ) và **Chia sẻ** mở bảng chia sẻ; trên iPhone chọn **Lưu hình ảnh** / **Lưu video** để đưa vào Thư viện Ảnh hoặc gửi đi.
 - Nút **Chia sẻ** luôn hiển thị; máy không hỗ trợ chia sẻ file sẽ báo dùng **Lưu vào máy**.

@@ -178,6 +178,11 @@
       <div class="row compact">
         <button id="clearAddrBtn" class="btn" type="button">Dùng GPS tự động (xóa phần tự nhập)</button>
       </div>
+      <div class="presetBlock">
+        <span class="presetLabel">Địa chỉ thường dùng (chạm để điền)</span>
+        <div id="addrPresets" class="presets"></div>
+        <button id="saveAddrPresetBtn" class="btn presetSave" type="button">Lưu địa chỉ hiện tại làm mẫu</button>
+      </div>
       <p id="gpsParsedInfo" class="hint"></p>
     </div>
 
@@ -186,6 +191,11 @@
       <label class="field">Ghi chú (công trình / địa điểm)
         <input id="note" type="text" maxlength="80" placeholder="VD: Công trình nhà A, tầng 3" enterkeyhint="done">
       </label>
+      <div class="presetBlock">
+        <span class="presetLabel">Ghi chú nhanh (chạm để điền)</span>
+        <div id="notePresets" class="presets"></div>
+        <button id="saveNotePresetBtn" class="btn presetSave" type="button">Lưu ghi chú hiện tại làm mẫu</button>
+      </div>
       <label class="rangeRow"><span>Cỡ chữ dấu</span><b id="stampScaleVal">100%</b>
         <input id="stampScale" type="range" min="70" max="140" step="5">
       </label>
@@ -233,7 +243,7 @@
       <label class="rangeRow"><span>Tăng độ nét ảnh (Sharpen)</span><b id="sharpnessVal">25%</b>
         <input id="sharpness" type="range" min="0" max="100" step="5">
       </label>
-      <label class="selRow">Chất lượng lưu (khi bấm Lưu / Tải xuống)
+      <label class="selRow">Chất lượng lưu (khi bấm Lưu vào máy / Chia sẻ)
         <select data-opt="saveQuality">
           <option value="best">Sắc nét nhất — giữ độ phân giải (JPEG 96%)</option>
           <option value="balanced">Cân bằng — nét, file mục tiêu ≤ 8MB</option>
@@ -253,6 +263,16 @@
       <div class="row compact">
         <button id="storageRefreshBtn" class="btn" type="button">Kiểm tra dung lượng &amp; xin lưu bền</button>
       </div>
+    </div>
+
+    <div class="group" id="backupGroup">
+      <h3>Sao lưu &amp; Khôi phục cài đặt</h3>
+      <p class="hint">Xuất một tệp JSON gồm cài đặt dấu, ghi chú, địa chỉ thường dùng, mẫu nhanh và logo để mang sang máy/trình duyệt khác. <b>Không gồm ảnh/video</b> trong Thư viện app.</p>
+      <div class="row compact">
+        <button id="backupExportBtn" class="btn primary" type="button">Xuất bản sao lưu (.json)</button>
+        <button id="backupImportBtn" class="btn" type="button">Khôi phục từ tệp</button>
+      </div>
+      <p id="backupInfo" class="hint"></p>
     </div>
 
     <div class="group" id="colorGroup">
@@ -300,7 +320,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 22</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 23</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -309,11 +329,12 @@
 
 <input id="hdInput" type="file" accept="image/*" capture="environment" hidden>
 <input id="logoInput" type="file" accept="image/*" hidden>
+<input id="backupInput" type="file" accept=".json,application/json" hidden>
 
 <div id="guide" class="sheet guideSheet" hidden role="dialog" aria-modal="true" aria-labelledby="guideTitle">
   <div class="panel">
     <div class="head"><h2 id="guideTitle">Hướng dẫn sử dụng</h2><button id="guideCloseBtn" class="btn primary" type="button">Đóng</button></div>
-    <p class="guideIntro">Chào mừng bạn đến với <b>DA Stamp</b>! Hãy cấp quyền cho camera và vị trí ở bước đầu; ứng dụng sẽ chưa bật camera/GPS cho đến khi bạn bấm bắt đầu.</p>
+    <p class="guideIntro">Chào mừng bạn đến với <b>DA Stamp</b>! Hãy cấp quyền cho camera và vị trí ở bước đầu; ứng dụng sẽ chưa bật camera/GPS cho đến khi bạn đóng bảng này (bấm <b>Tiếp tục</b> hoặc <b>Đóng</b>).</p>
 
     <section class="guidePermission" aria-labelledby="permissionGuideTitle">
       <h3 id="permissionGuideTitle">Bước đầu · Mở quyền trên thiết bị mới</h3>
@@ -330,14 +351,18 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v22 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v23 · Có gì mới</h3>
       <ul>
+        <li><b>Thư viện dạng lưới &amp; chọn nhiều:</b> bấm <b>Thư viện</b> để xem tất cả ảnh/video dạng lưới; bấm <b>Chọn</b> rồi chạm nhiều mục để <b>Chia sẻ</b> một lần, <b>Lưu</b> hàng loạt hoặc <b>Xóa</b> hàng loạt.</li>
+        <li><b>Lướt ảnh bằng tay:</b> trong màn hình xem ảnh, vuốt ngang qua lại để chuyển ảnh mới hơn/cũ hơn (không cần bấm nút); nút ‹ › vẫn giữ cho trường hợp cần.</li>
+        <li><b>Ghi chú &amp; địa chỉ nhanh:</b> lưu sẵn vài mẫu ghi chú («Công trình A», «Ca sáng»…) và địa chỉ thường dùng; chạm một lần để điền. Dùng được khi offline và bớt gọi Nominatim.</li>
+        <li><b>Sao lưu cài đặt (.json):</b> xuất/nhập cài đặt dấu, ghi chú, địa chỉ thường dùng, mẫu nhanh và logo sang máy khác — không gồm ảnh/video trong Thư viện.</li>
+        <li><b>Chuẩn bị sẵn file chia sẻ:</b> ảnh lớn ở mức Cân bằng/Tiết kiệm được nén sẵn khi mở kết quả; nút Chia sẻ/Lưu vào máy báo «Đang chuẩn bị…» nếu chưa xong, giảm lỗi mất quyền thao tác trên iPhone Safari.</li>
         <li><b>Hai nút rõ ràng:</b> <b>Lưu vào máy</b> tải file ngay về mục Tải xuống/Tệp (không mở bảng chia sẻ); <b>Chia sẻ</b> mở bảng chia sẻ — trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b> để đưa vào Thư viện Ảnh hoặc gửi đi. Web không được tự ghi thẳng vào Thư viện Ảnh.</li>
         <li><b>Chỉ lưu ra máy khi bạn chọn:</b> sau khi chụp, phải bấm <b>Lưu vào máy</b> hoặc <b>Chia sẻ</b> thì file mới được tạo và đưa ra thiết bị; app không tự lưu ngầm.</li>
         <li><b>Thư viện lưu lâu hơn:</b> bỏ giới hạn 20 mục và không tự xóa ảnh cũ; app xin quyền lưu bền (persist), hiển thị dung lượng đã dùng / còn trống và cảnh báo khi gần đầy.</li>
         <li><b>Chất lượng lưu:</b> Sắc nét nhất (giữ độ phân giải tới 16MP, JPEG 96%), Cân bằng (mục tiêu ≤ 8MB), Tiết kiệm (≤ 4MB). Ảnh chỉ nén lại lúc bạn lưu, ưu tiên giữ độ phân giải và độ nét.</li>
-        <li><b>Chế độ 1 · Dấu ảnh</b> vẫn khóa cố định; khung Full; video giữ nguyên bản ghi H.264/MP4 8–12 Mbps, không nén lại.</li>
-        <li><b>Giữ từ v19:</b> GPS sai số &gt;100m báo đỏ và ẩn địa chỉ tự động; giờ/ngày và địa chỉ nhập tay được đánh dấu; video iPhone có xử lý màu dự phòng; ngày 22/12/2026 đúng Thứ Ba.</li>
+        <li><b>Chế độ 1 · Dấu ảnh</b> vẫn khóa cố định; khung Full; video giữ nguyên bản ghi H.264/MP4 8–12 Mbps, không nén lại; GPS sai số &gt;100m báo đỏ và ẩn địa chỉ tự động.</li>
       </ul>
     </section>
 
@@ -347,7 +372,7 @@
         <h4>Chọn chế độ đóng dấu</h4>
         <p>Bấm nút <b>☰</b> góc trên trái → mục <b>Chế độ đóng dấu</b>:<br>
         • <b>Chế độ 1 · Dấu ảnh (mặc định):</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
-        Chế độ này được khóa cố định và không thể đổi sang khung khác.</p>
+        Chế độ này được khóa cố định và không thể đổi sang khung khác. Trong Cài đặt có thể lưu sẵn <b>ghi chú nhanh</b> và <b>địa chỉ thường dùng</b> để điền một chạm.</p>
       </div>
     </div>
 
@@ -386,8 +411,8 @@
     <div class="guideStep">
       <span class="guideNum">6</span>
       <div>
-        <h4>Lưu &amp; xem lại</h4>
-        <p>Sau khi chụp, ảnh/video nằm trong <b>Thư viện app</b> (nút góc dưới trái). Bấm <b>Lưu vào máy</b> để tải file trực tiếp về mục Tải xuống/Tệp (trên Android/Chrome vào thư mục Downloads; không mở bảng chia sẻ). Bấm <b>Chia sẻ</b> để mở bảng chia sẻ; trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b> để đưa vào Thư viện Ảnh hoặc gửi đi. Chọn mức <b>Chất lượng lưu</b> trong Cài đặt để cân bằng độ nét và dung lượng.</p>
+        <h4>Lưu, lướt &amp; xem lại</h4>
+        <p>Sau khi chụp, ảnh/video nằm trong <b>Thư viện app</b> (nút góc dưới trái): bấm <b>Thư viện</b> để xem dạng lưới, chạm ảnh để mở; <b>vuốt ngang qua lại</b> trên ảnh để chuyển mục mới hơn/cũ hơn. Bấm <b>Chọn</b> để chọn nhiều mục rồi <b>Chia sẻ</b> / <b>Lưu</b> / <b>Xóa</b> hàng loạt. Trong màn hình kết quả, bấm <b>Lưu vào máy</b> để tải file trực tiếp về mục Tải xuống/Tệp (trên Android/Chrome vào thư mục Downloads; không mở bảng chia sẻ); bấm <b>Chia sẻ</b> để mở bảng chia sẻ — trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b> để đưa vào Thư viện Ảnh hoặc gửi đi. Chọn mức <b>Chất lượng lưu</b> trong Cài đặt để cân bằng độ nét và dung lượng.</p>
       </div>
     </div>
 
@@ -404,10 +429,39 @@
   </div>
 </div>
 
-<div id="result" class="sheet full" hidden>
+<div id="library" class="sheet full" hidden role="dialog" aria-modal="true" aria-labelledby="libTitle">
   <div class="panel">
-    <div id="preview"></div>
-    <div class="nav"><button id="prevBtn" class="btn" type="button">‹ Mới hơn</button><span id="shotPos"></span><button id="nextBtn" class="btn" type="button">Cũ hơn ›</button></div>
+    <div class="head libHead">
+      <h2 id="libTitle">Thư viện</h2>
+      <div class="libHeadBtns">
+        <button id="libSelectBtn" class="btn" type="button">Chọn</button>
+        <button id="libCloseBtn" class="btn primary" type="button">Xong</button>
+      </div>
+    </div>
+    <div class="libMeta">
+      <span id="libCount" class="hint"></span>
+      <button id="libSelectAllBtn" class="linkBtn" type="button" hidden>Chọn tất cả</button>
+    </div>
+    <div id="libGrid" class="libGrid"></div>
+    <div id="libEmpty" class="libEmpty" hidden>
+      <p><b>Chưa có ảnh nào.</b></p>
+      <p class="hint">Đóng Thư viện rồi bấm nút tròn để chụp ảnh hoặc quay video.</p>
+    </div>
+    <div id="libActions" class="libActions" hidden>
+      <div class="row compact">
+        <button id="libShareBtn" class="btn primary" type="button">Chia sẻ</button>
+        <button id="libSaveBtn" class="btn" type="button">Lưu</button>
+        <button id="libDeleteBtn" class="btn danger" type="button">Xóa</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="result" class="sheet full" hidden role="dialog" aria-modal="true" aria-label="Xem lại ảnh hoặc video">
+  <div class="panel">
+    <div id="preview" aria-label="Vuốt ngang để xem mục khác"></div>
+    <div class="nav"><button id="prevBtn" class="btn" type="button" aria-label="Mục mới hơn">‹ Mới hơn</button><span id="shotPos"></span><button id="nextBtn" class="btn" type="button" aria-label="Mục cũ hơn">Cũ hơn ›</button></div>
+    <p id="navHint" class="navHint" hidden>Vuốt ngang trên ảnh để lướt qua lại</p>
     <p id="resultInfo" class="hint"></p>
     <div class="row">
       <button id="downloadBtn" class="btn primary big" type="button">Lưu vào máy</button>
