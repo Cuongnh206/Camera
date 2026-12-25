@@ -1812,7 +1812,7 @@ async function addShot(file) {
   shots.unshift(shot); updateThumb();
   showShot(0);
   const saved = await dbRun('readwrite', s => s.put({ id: shot.id, blob: file, name: file.name, type: file.type, createdAt: shot.createdAt }));
-  if (!saved) toast('Không giữ được trong thư viện app (có thể hết dung lượng). Hãy bấm Lưu / Chia sẻ hoặc Tải xuống ngay.');
+  if (!saved) toast('Không giữ được trong thư viện app (có thể hết dung lượng). Hãy bấm "Lưu vào máy" hoặc "Chia sẻ" ngay.');
   refreshStorageInfo();
 }
 function releasePreview() {
@@ -1832,9 +1832,10 @@ function showShot(i) {
   el.src = resultUrl;
   $('preview').replaceChildren(el);
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  $('shareBtn').hidden = !canShare;
-  let info = 'Bấm "Lưu vào máy" để tải file trực tiếp về mục Tải xuống/Tệp, không mở bảng chia sẻ.';
-  if (canShare) info += ` Trên iPhone, muốn vào Thư viện Ảnh hãy bấm "Lưu vào Ảnh / Chia sẻ" rồi chọn "${isVideo ? 'Lưu video' : 'Lưu hình ảnh'}".`;
+  $('shareBtn').hidden = false;
+  let info = 'Bấm "Lưu vào máy" để tải file trực tiếp về mục Tải xuống/Tệp.';
+  if (canShare) info += ` Bấm "Chia sẻ" để mở bảng chia sẻ${isVideo ? ' (trên iPhone chọn "Lưu video" để đưa vào Thư viện Ảnh)' : ' (trên iPhone chọn "Lưu hình ảnh" để đưa vào Thư viện Ảnh)'}.`;
+  else info += ' Máy này không hỗ trợ chia sẻ file, hãy dùng "Lưu vào máy".';
   if (file.type.includes('webm')) info += ' Video WebM không lưu được vào Ảnh; hãy lưu vào Tệp.';
   info += isVideo ? ' Video giữ nguyên bản ghi, không nén lại.' : ` Chất lượng khi lưu: ${saveQualityLabel()}.`;
   $('resultInfo').textContent = info;
@@ -1845,7 +1846,7 @@ function showShot(i) {
 }
 const showResult = file => addShot(file);
 
-/* Tạo file hoàn chỉnh đúng lúc người dùng bấm Lưu vào máy / Lưu vào Ảnh.
+/* Tạo file hoàn chỉnh đúng lúc người dùng bấm Lưu vào máy hoặc Chia sẻ.
    Bản gốc trong app là JPEG 96% tối đa 16MP; chế độ Cân bằng / Tiết kiệm chỉ
    nén lại khi file vượt mục tiêu 8MB / 4MB, ưu tiên giữ độ phân giải và độ nét. */
 function loadImageFile(file) {
@@ -1944,10 +1945,14 @@ $('deleteBtn').onclick = () => {
 };
 $('discardBtn').onclick = () => { $('result').hidden = true; releasePreview(); refreshStorageInfo(); };
 $('shareBtn').onclick = async () => {
-  if (!resultFile || exporting || !navigator.share) return;
+  if (!resultFile || exporting) return;
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({ files: [resultFile] })) {
+    toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".');
+    return;
+  }
   let f = resultFile;
   if (!directFileForSave(f)) { f = await getExportFile(); if (!f) return; }
-  navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Lưu vào máy".'); });
+  navigator.share({ files: [f], title: f.name }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Lưu vào máy".'); });
 };
 $('downloadBtn').onclick = async () => {
   if (!resultFile || exporting) return;
@@ -2002,14 +2007,14 @@ $('removeLogo').onclick = () => {
 
 /* ---------- Hướng dẫn sử dụng ---------- */
 const GUIDE_VERSION = 20;
-const APP_VERSION = 21;
+const APP_VERSION = 22;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v21: nút Lưu vào máy tải file trực tiếp về mục Tải xuống/Tệp; trên iPhone muốn vào Ảnh dùng nút Lưu vào Ảnh / Chia sẻ. Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v22: tách 2 nút — "Lưu vào máy" tải file về Tải xuống/Tệp, "Chia sẻ" mở bảng chia sẻ (iPhone chọn Lưu hình ảnh/Lưu video để vào Thư viện Ảnh). Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;

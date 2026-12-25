@@ -240,10 +240,10 @@
           <option value="small">Tiết kiệm — gọn nhẹ, file mục tiêu ≤ 4MB</option>
         </select>
       </label>
-      <p class="hint">Ảnh gốc trong app tối đa 16MP được giữ ở JPEG 96%; khi bấm <b>Lưu vào máy</b> hoặc <b>Lưu vào Ảnh / Chia sẻ</b> mới tạo file đưa ra thiết bị theo mức trên. Mức Cân bằng / Tiết kiệm ưu tiên giữ nguyên độ phân giải và hạ chất lượng vừa đủ mục tiêu, chỉ thu nhỏ khi vẫn vượt dung lượng. Video giữ nguyên bản ghi MP4/H.264 8–12 Mbps, không nén lại.</p>
+      <p class="hint">Ảnh gốc trong app tối đa 16MP được giữ ở JPEG 96%; khi bấm <b>Lưu vào máy</b> hoặc <b>Chia sẻ</b> mới tạo file đưa ra thiết bị theo mức trên. Mức Cân bằng / Tiết kiệm ưu tiên giữ nguyên độ phân giải và hạ chất lượng vừa đủ mục tiêu, chỉ thu nhỏ khi vẫn vượt dung lượng. Video giữ nguyên bản ghi MP4/H.264 8–12 Mbps, không nén lại.</p>
       <label class="sw">Lưới căn khung 3×3<input type="checkbox" data-opt="grid"></label>
       <label class="sw">Lật gương camera trước<input type="checkbox" data-opt="mirror"></label>
-      <p class="hint"><b>Không tự lưu ra máy:</b> sau khi chụp, ảnh/video nằm trong Thư viện app; chỉ khi bạn bấm <b>Lưu vào máy</b> hoặc <b>Lưu vào Ảnh / Chia sẻ</b> thì file mới được đưa ra thiết bị.</p>
+      <p class="hint"><b>Không tự lưu ra máy:</b> sau khi chụp, ảnh/video nằm trong Thư viện app; chỉ khi bạn bấm <b>Lưu vào máy</b> hoặc <b>Chia sẻ</b> thì file mới được đưa ra thiết bị.</p>
     </div>
 
     <div class="group" id="storageGroup">
@@ -300,7 +300,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 21</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 22</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -330,10 +330,10 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v21 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v22 · Có gì mới</h3>
       <ul>
-        <li><b>Lưu trực tiếp vào máy:</b> nút <b>Lưu vào máy</b> tải file ngay về mục Tải xuống/Tệp, không mở bảng chia sẻ. Trên iPhone, web không được phép tự ghi vào Thư viện Ảnh; muốn vào Ảnh hãy dùng nút <b>Lưu vào Ảnh / Chia sẻ</b> rồi chọn Lưu hình ảnh/Lưu video.</li>
-        <li><b>Chỉ lưu ra máy khi bạn chọn:</b> sau khi chụp, phải bấm <b>Lưu vào máy</b> hoặc <b>Lưu vào Ảnh / Chia sẻ</b> thì file mới được tạo và đưa ra thiết bị; app không tự lưu ngầm.</li>
+        <li><b>Hai nút rõ ràng:</b> <b>Lưu vào máy</b> tải file ngay về mục Tải xuống/Tệp (không mở bảng chia sẻ); <b>Chia sẻ</b> mở bảng chia sẻ — trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b> để đưa vào Thư viện Ảnh hoặc gửi đi. Web không được tự ghi thẳng vào Thư viện Ảnh.</li>
+        <li><b>Chỉ lưu ra máy khi bạn chọn:</b> sau khi chụp, phải bấm <b>Lưu vào máy</b> hoặc <b>Chia sẻ</b> thì file mới được tạo và đưa ra thiết bị; app không tự lưu ngầm.</li>
         <li><b>Thư viện lưu lâu hơn:</b> bỏ giới hạn 20 mục và không tự xóa ảnh cũ; app xin quyền lưu bền (persist), hiển thị dung lượng đã dùng / còn trống và cảnh báo khi gần đầy.</li>
         <li><b>Chất lượng lưu:</b> Sắc nét nhất (giữ độ phân giải tới 16MP, JPEG 96%), Cân bằng (mục tiêu ≤ 8MB), Tiết kiệm (≤ 4MB). Ảnh chỉ nén lại lúc bạn lưu, ưu tiên giữ độ phân giải và độ nét.</li>
         <li><b>Chế độ 1 · Dấu ảnh</b> vẫn khóa cố định; khung Full; video giữ nguyên bản ghi H.264/MP4 8–12 Mbps, không nén lại.</li>
@@ -387,7 +387,7 @@
       <span class="guideNum">6</span>
       <div>
         <h4>Lưu &amp; xem lại</h4>
-        <p>Sau khi chụp, ảnh/video nằm trong <b>Thư viện app</b> (nút góc dưới trái). Bấm <b>Lưu vào máy</b> để tải file trực tiếp về mục Tải xuống/Tệp (trên Android/Chrome vào thư mục Downloads; không mở bảng chia sẻ). Trên iPhone, web không thể tự ghi vào Thư viện Ảnh: bấm <b>Lưu vào Ảnh / Chia sẻ</b> → chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b>. Chọn mức <b>Chất lượng lưu</b> trong Cài đặt để cân bằng độ nét và dung lượng.</p>
+        <p>Sau khi chụp, ảnh/video nằm trong <b>Thư viện app</b> (nút góc dưới trái). Bấm <b>Lưu vào máy</b> để tải file trực tiếp về mục Tải xuống/Tệp (trên Android/Chrome vào thư mục Downloads; không mở bảng chia sẻ). Bấm <b>Chia sẻ</b> để mở bảng chia sẻ; trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b> để đưa vào Thư viện Ảnh hoặc gửi đi. Chọn mức <b>Chất lượng lưu</b> trong Cài đặt để cân bằng độ nét và dung lượng.</p>
       </div>
     </div>
 
@@ -409,8 +409,10 @@
     <div id="preview"></div>
     <div class="nav"><button id="prevBtn" class="btn" type="button">‹ Mới hơn</button><span id="shotPos"></span><button id="nextBtn" class="btn" type="button">Cũ hơn ›</button></div>
     <p id="resultInfo" class="hint"></p>
-    <button id="downloadBtn" class="btn primary big" type="button">Lưu vào máy</button>
-    <button id="shareBtn" class="btn big" type="button">Lưu vào Ảnh / Chia sẻ</button>
+    <div class="row">
+      <button id="downloadBtn" class="btn primary big" type="button">Lưu vào máy</button>
+      <button id="shareBtn" class="btn big" type="button">Chia sẻ</button>
+    </div>
     <div class="row">
       <button id="deleteBtn" class="btn" type="button">Xóa</button>
       <button id="discardBtn" class="btn" type="button">Chụp tiếp</button>

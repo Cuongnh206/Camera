@@ -7,15 +7,20 @@
 - Bảng kèm 7 bước dùng app: chế độ đóng dấu (khóa Chế độ 1), vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
 
+## Bản cập nhật v22 · 2 nút Lưu vào máy & Chia sẻ
+- Kết quả có 2 nút riêng: **Lưu vào máy** tải file trực tiếp về mục Tải xuống/Tệp (không mở bảng chia sẻ) và **Chia sẻ** mở bảng chia sẻ; trên iPhone chọn **Lưu hình ảnh** / **Lưu video** để đưa vào Thư viện Ảnh hoặc gửi đi.
+- Nút **Chia sẻ** luôn hiển thị; máy không hỗ trợ chia sẻ file sẽ báo dùng **Lưu vào máy**.
+- Web/PWA không được tự ghi thẳng vào Thư viện Ảnh iPhone; muốn vào Ảnh cần chọn trong bảng chia sẻ, hoặc dùng ứng dụng native.
+
 ## Bản cập nhật v21 · Một chạm lưu trực tiếp vào máy
 - Nút chính đổi thành **Lưu vào máy**: tải file ngay về mục Tải xuống/Tệp (Downloads) không mở bảng chia sẻ, phù hợp khi không muốn thêm bước hỏi.
 - Nút phụ **Lưu vào Ảnh / Chia sẻ** chỉ hiện khi thiết bị hỗ trợ chia sẻ file; trên iPhone dùng nút này → **Lưu hình ảnh / Lưu video** để đưa vào Thư viện Ảnh.
 - Giới hạn nền tảng: web/PWA (Safari iOS) không có quyền tự ghi ngầm vào Thư viện Ảnh khi chưa có thao tác chọn của người dùng; muốn lưu thẳng vào Ảnh không qua bảng chia sẻ cần ứng dụng native.
 
 ## Bản cập nhật v20 · Chỉ lưu ra máy khi bạn chọn & thư viện lâu dài
-- Sau khi chụp, ảnh/video chỉ nằm trong **Thư viện app**; chỉ khi bấm **Lưu vào máy** hoặc **Lưu vào Ảnh / Chia sẻ** mới tạo file và đưa ra thiết bị. Không còn tự mở Share Sheet ngay sau khi chụp.
+- Sau khi chụp, ảnh/video chỉ nằm trong **Thư viện app**; chỉ khi bấm **Lưu vào máy** hoặc **Chia sẻ** mới tạo file và đưa ra thiết bị. Không còn tự mở Share Sheet ngay sau khi chụp.
 - Bỏ giới hạn 20 mục, **không tự xóa ảnh cũ**; thư viện dùng IndexedDB, xin lưu bền (`navigator.storage.persist()`), hiển thị dung lượng đã dùng / còn trống / số mục và cảnh báo khi thiết bị gần đầy.
-- Thêm **Chất lượng lưu** (áp dụng khi bấm Lưu / Chia sẻ hoặc Tải xuống):
+- Thêm **Chất lượng lưu** (áp dụng khi bấm Lưu vào máy hoặc Chia sẻ):
   - **Sắc nét nhất (mặc định):** giữ độ phân giải tới 16MP, JPEG 96%.
   - **Cân bằng:** mục tiêu file ≤ 8MB; **Tiết kiệm:** mục tiêu ≤ 4MB. Hai mức này ưu tiên giữ nguyên độ phân giải và hạ chất lượng JPEG vừa đủ mục tiêu, chỉ thu nhỏ khi vẫn vượt dung lượng.
 - Video giữ nguyên bản ghi MP4/H.264 8–12 Mbps, không nén lại khi lưu.
@@ -55,7 +60,7 @@ Không cần bước build.
 ## Danh sách kiểm tra trên máy thật
 - [ ] Camera hiện trong khung, không tự bung toàn màn hình; đổi trước/sau được
 - [ ] Đồng hồ nhảy từng giây, có địa chỉ tiếng Việt và tọa độ
-- [ ] Ảnh và video: Lưu / Chia sẻ → Lưu hình ảnh / Lưu video; mở trong Ảnh thấy dấu
+- [ ] Ảnh và video: **Chia sẻ** → **Lưu hình ảnh / Lưu video** (hoặc **Lưu vào máy** để tải file); mở trong Ảnh thấy dấu
 - [ ] Video có tiếng, đúng chiều khi quay dọc và ngang
 - [ ] Đóng hẳn rồi mở lại: logo và ghi chú còn nguyên
 
@@ -73,7 +78,7 @@ Chính sách bắt buộc: https://operations.osmfoundation.org/policies/nominat
 - Chuyển app khác khi đang quay sẽ dừng quay. Nên quay đoạn ngắn (vài phút) để tránh đầy bộ nhớ.
 - Xoay máy giữa lúc quay: video giữ chiều ban đầu, thêm viền đen.
 - Video có dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt. Nếu Canvas `ctx.filter` không dùng được (bao gồm Safari iOS), app dùng xử lý pixel dự phòng cho sáng/tương phản/bão hòa; có thể giảm tốc độ khung hình trên máy yếu.
-- Thư viện IndexedDB nằm trên từng thiết bị/trình duyệt; iOS/Safari có thể thu hồi nếu xóa dữ liệu trang web hoặc gỡ app, và giới hạn dung lượng tùy máy. Nên bấm **Lưu / Chia sẻ** hoặc **Tải xuống** để giữ ảnh quan trọng trong Thư viện ảnh / ổ đĩa.
+- Thư viện IndexedDB nằm trên từng thiết bị/trình duyệt; iOS/Safari có thể thu hồi nếu xóa dữ liệu trang web hoặc gỡ app, và giới hạn dung lượng tùy máy. Nên bấm **Chia sẻ** (iPhone chọn Lưu hình ảnh/Lưu video) hoặc **Lưu vào máy** để giữ ảnh quan trọng trong Thư viện ảnh / ổ đĩa.
 - Có thể phóng to trang bằng cử chỉ trình duyệt; giao diện ngang giữ chữ GPS hiển thị.
 - Đã kiểm thử tự động trên Chrome (giả lập camera/GPS); chưa thể kiểm thử trực tiếp trên iPhone thật trong môi trường này.
 - Đóng dấu dùng giờ và GPS của điện thoại; không phải bằng chứng chống chỉnh sửa.
