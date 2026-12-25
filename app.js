@@ -32,10 +32,10 @@ const DEFAULT_OPTS = {
   res: '1080',
   stampStyle: 'split',
   sharpness: 25,
-  jpegQ: '95',
+  saveQuality: 'best',
   grid: false,
   mirror: true,
-  autoSave: true,
+  autoSave: false,
   autofocus: true,
   brightness: 100,
   contrast: 100,
@@ -47,8 +47,12 @@ const DEFAULT_OPTS = {
 };
 
 const opts = Object.assign({}, DEFAULT_OPTS, store.get('opts', {}));
+// v20: khóa Chế độ 1, bỏ tự lưu ra máy và dọn khóa cũ từ các bản trước.
+['deviceName', 'deviceBrand', 'deviceSpec', 'aspect', 'jpegQ'].forEach(k => { delete opts[k]; });
+if (!['best', 'balanced', 'small'].includes(opts.saveQuality)) opts.saveQuality = 'best';
 opts.stampMode = 'stamp';
 opts.lockStampMode = true;
+opts.autoSave = false;
 store.set('opts', opts);
 let note = String(store.get('note', '') || '');
 let addrOverride = String(store.get('addrOverride', '') || '');
@@ -1497,6 +1501,7 @@ video.addEventListener('resize', layout);
 window.addEventListener('orientationchange', () => setTimeout(layout, 200));
 
 /* ---------- Chụp ảnh ---------- */
+const MASTER_JPEG_Q = 0.96; // bản gốc trong IndexedDB: tối đa 16MP, JPEG 96% để giữ nét
 const stampName = ext => {
   const d = nowDate();
   return `DauAnh_${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}_${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.${ext}`;
@@ -1536,7 +1541,7 @@ function takePhoto() {
   const data = stampData(false);
   if (!data.bar) drawStamp(ctx, c.width, c.height, data);
   const out = appendDeviceBar(c, data);
-  const q = Math.max(0.7, Math.min(0.99, (Number(opts.jpegQ) || 95) / 100));
+  const q = MASTER_JPEG_Q;
   const name = stampName('jpg');
   out.toBlob(blob => {
     c.width = c.height = 0;
@@ -1570,7 +1575,7 @@ $('hdInput').onchange = async e => {
     const data = stampData(false);
     if (!data.bar) drawStamp(ctx, c.width, c.height, data);
     const out = appendDeviceBar(c, data);
-    const q = Math.max(0.75, Math.min(0.99, (Number(opts.jpegQ) || 95) / 100));
+    const q = MASTER_JPEG_Q;
     const blob = await new Promise(ok => out.toBlob(ok, 'image/jpeg', q));
     c.width = c.height = 0;
     if (out !== c) out.width = out.height = 0;
@@ -1722,8 +1727,7 @@ function stopRecording() {
 }
 
 /* ---------- Thư viện trong app + Lưu / Chia sẻ ---------- */
-const MAX_SHOTS = 20;
-let shots = [], current = 0, resultFile = null, resultUrl = '', thumbUrl = '', lastShotId = 0;
+let shots = [], current = 0, resultFile = null, resultUrl = '', thumbUrl = '', lastShotId = 0, exporting = false;
 const dbReady = new Promise(ok => {
   try {
     const req = indexedDB.open('dauanh', 1);
@@ -1739,6 +1743,53 @@ async function dbRun(mode, run) {
       tx.oncomplete = () => ok(req.result ?? true); tx.onerror = tx.onabort = () => ok(false);
     } catch { ok(false); }
   });
+}
+function fmtBytes(n) {
+  if (!Number.isFinite(n) || n < 0) return '—';
+  if (n < 1024) return Math.round(n) + ' B';
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+  if (n < 1024 * 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + ' MB';
+  return (n / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+}
+function saveQualityLabel(v = opts.saveQuality) {
+  return v === 'small' ? 'Tiết kiệm (mục tiêu ≤ 4MB)' : v === 'balanced' ? 'Cân bằng (mục tiêu ≤ 8MB)' : 'Sắc nét nhất (giữ độ phân giải)';
+}
+let persistState = 'unknown', storageWarnShown = false;
+function persistLabel() {
+  return persistState === 'granted' ? 'Lưu bền: đã bật (trình duyệt hạn chế tự xóa).'
+    : persistState === 'denied' ? 'Lưu bền: trình duyệt chưa cấp; ảnh vẫn nằm trên máy đến khi bạn xóa dữ liệu trang.'
+    : persistState === 'unsupported' ? 'Lưu bền: trình duyệt không hỗ trợ xin cấp.'
+    : 'Lưu bền: đang kiểm tra…';
+}
+async function ensurePersistentStorage() {
+  try {
+    if (navigator.storage && navigator.storage.persisted) {
+      let ok = await navigator.storage.persisted();
+      if (!ok && navigator.storage.persist) ok = await navigator.storage.persist();
+      persistState = ok ? 'granted' : 'denied';
+    } else persistState = 'unsupported';
+  } catch { persistState = 'denied'; }
+  await refreshStorageInfo();
+}
+async function refreshStorageInfo() {
+  const el = $('storageInfo'); if (!el) return;
+  let est = null;
+  try { if (navigator.storage && navigator.storage.estimate) est = await navigator.storage.estimate(); } catch {}
+  const used = est && Number.isFinite(est.usage) ? est.usage : null;
+  const quota = est && Number.isFinite(est.quota) ? est.quota : null;
+  let text, nearFull = false;
+  if (used != null && quota != null && quota > 0) {
+    const remain = Math.max(0, quota - used);
+    nearFull = remain < 50 * 1024 * 1024 || used / quota >= 0.9;
+    text = `Đã dùng ${fmtBytes(used)} / ${fmtBytes(quota)} · còn trống ${fmtBytes(remain)} · thư viện app: ${shots.length} mục. ${persistLabel()}`;
+  } else {
+    text = `Trình duyệt không báo dung lượng còn trống · thư viện app: ${shots.length} mục. ${persistLabel()}`;
+  }
+  el.textContent = text;
+  el.classList.toggle('warn', nearFull);
+  if (nearFull) {
+    if (!storageWarnShown) { storageWarnShown = true; toast('Dung lượng thiết bị gần đầy: hãy lưu ảnh quan trọng ra máy rồi xóa bớt trong Thư viện app.'); }
+  } else storageWarnShown = false;
 }
 const GALLERY_ICON_HTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="9.5" r="1.5"/><path d="M20.5 15.5l-4.5-4.5-7 7"/></svg>';
 function updateThumb() {
@@ -1757,11 +1808,12 @@ function updateThumb() {
 }
 async function addShot(file) {
   lastShotId = Math.max(Date.now(), lastShotId + 1);
-  const shot = { id: lastShotId, file };
-  shots.unshift(shot); updateThumb(); offerSave(file);
-  const saved = await dbRun('readwrite', s => s.put({ id: shot.id, blob: file, name: file.name, type: file.type }));
-  if (!saved) toast('Không giữ được trong thư viện app. Hãy bấm Lưu / Chia sẻ ngay.');
-  while (shots.length > MAX_SHOTS) { const old = shots.pop(); dbRun('readwrite', s => s.delete(old.id)); }
+  const shot = { id: lastShotId, file, createdAt: Date.now() };
+  shots.unshift(shot); updateThumb();
+  showShot(0);
+  const saved = await dbRun('readwrite', s => s.put({ id: shot.id, blob: file, name: file.name, type: file.type, createdAt: shot.createdAt }));
+  if (!saved) toast('Không giữ được trong thư viện app (có thể hết dung lượng). Hãy bấm Lưu / Chia sẻ hoặc Tải xuống ngay.');
+  refreshStorageInfo();
 }
 function releasePreview() {
   $('preview').replaceChildren();
@@ -1783,19 +1835,88 @@ function showShot(i) {
   $('shareBtn').hidden = !canShare;
   let info = canShare ? `Để đưa vào app Ảnh: bấm "Lưu / Chia sẻ" rồi chọn "${isVideo ? 'Lưu video' : 'Lưu hình ảnh'}".` : 'Máy không hỗ trợ bảng chia sẻ, hãy bấm "Tải xuống".';
   if (file.type.includes('webm')) info += ' Video WebM không lưu được vào Ảnh; hãy lưu vào Tệp.';
-  $('resultInfo').textContent = info + ` App giữ ${MAX_SHOTS} mục gần nhất.`;
+  info += isVideo ? ' Video giữ nguyên bản ghi, không nén lại.' : ` Chất lượng khi lưu: ${saveQualityLabel()}.`;
+  $('resultInfo').textContent = info + ' Ảnh chỉ ra Thư viện ảnh / ổ đĩa khi bạn bấm Lưu / Chia sẻ hoặc Tải xuống.';
+  refreshStorageInfo();
   $('shotPos').textContent = `${current + 1}/${shots.length}`;
   $('prevBtn').disabled = current === 0; $('nextBtn').disabled = current === shots.length - 1;
   $('downloadBtn').href = resultUrl; $('downloadBtn').download = file.name;
   $('result').hidden = false;
 }
 const showResult = file => addShot(file);
-function offerSave(file) {
-  if (!opts.autoSave || !(navigator.canShare && navigator.canShare({ files: [file] }))) return showShot(0);
-  navigator.share({ files: [file] }).catch(e => {
-    if (e.name === 'AbortError') toast('Chưa lưu vào Ảnh. Mục này vẫn nằm trong Thư viện của app.');
-    else showShot(0);
+
+/* Tạo file hoàn chỉnh đúng lúc người dùng bấm Lưu / Chia sẻ / Tải xuống.
+   Bản gốc trong app là JPEG 96% tối đa 16MP; chế độ Cân bằng / Tiết kiệm chỉ
+   nén lại khi file vượt mục tiêu 8MB / 4MB, ưu tiên giữ độ phân giải và độ nét. */
+function loadImageFile(file) {
+  return new Promise((ok, bad) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => { URL.revokeObjectURL(url); ok(img); };
+    img.onerror = () => { URL.revokeObjectURL(url); bad(new Error('image decode')); };
+    img.src = url;
   });
+}
+function canvasJpegBlob(canvas, q) {
+  return new Promise(ok => canvas.toBlob(b => ok(b), 'image/jpeg', q));
+}
+function exportedName(file) {
+  const base = (file.name || 'DauAnh').replace(/\.[^.]+$/, '');
+  return base + '.jpg';
+}
+async function exportPhotoFile(file) {
+  const mode = ['best', 'balanced', 'small'].includes(opts.saveQuality) ? opts.saveQuality : 'best';
+  if (mode === 'best' || file.type.includes('webm')) return file;
+  const target = mode === 'small' ? 4 * 1024 * 1024 : 8 * 1024 * 1024;
+  if (file.size <= target) return file;
+  const img = await loadImageFile(file);
+  const W = img.naturalWidth || img.width, H = img.naturalHeight || img.height;
+  if (!W || !H) return file;
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+  const tryAt = async (w, h, qs) => {
+    c.width = w; c.height = h;
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, w, h);
+    let last = null;
+    for (const q of qs) {
+      const blob = await canvasJpegBlob(c, q);
+      if (!blob) continue;
+      last = blob;
+      if (blob.size <= target) return blob;
+    }
+    return last;
+  };
+  // Ưu tiên giữ nguyên độ phân giải, hạ chất lượng JPEG vừa đủ đạt mục tiêu.
+  let blob = await tryAt(W, H, [0.95, 0.92, 0.9, 0.88, 0.85, 0.82]);
+  if (blob && blob.size > target) {
+    let scale = 0.86;
+    while (scale >= 0.34) {
+      const w = Math.max(1, Math.round(W * scale)), h = Math.max(1, Math.round(H * scale));
+      blob = await tryAt(w, h, [0.9, 0.86, 0.82, 0.78]);
+      if (blob && blob.size <= target) break;
+      scale *= 0.86;
+    }
+  }
+  c.width = c.height = 0;
+  if (!blob) return file;
+  return new File([blob], exportedName(file), { type: 'image/jpeg', lastModified: Date.now() });
+}
+async function exportForSave(file) {
+  if (!file) return null;
+  if (file.type.startsWith('video')) return file;
+  if (file.type.startsWith('image')) return await exportPhotoFile(file);
+  return file;
+}
+async function getExportFile() {
+  if (!resultFile || exporting) return null;
+  exporting = true;
+  const isImage = resultFile.type.startsWith('image/');
+  const mode = opts.saveQuality || 'best';
+  if (isImage && mode !== 'best') toast('Đang tối ưu file theo mức ' + saveQualityLabel(mode) + '…');
+  try { return await exportForSave(resultFile); }
+  catch { toast('Không tạo được file lưu, hãy thử lại.'); return null; }
+  finally { exporting = false; }
 }
 $('galleryBtn').onclick = () => shots.length ? showShot(0) : toast('Chưa có ảnh nào. Bấm nút tròn để chụp.');
 $('prevBtn').onclick = () => showShot(current - 1);
@@ -1804,18 +1925,37 @@ $('deleteBtn').onclick = () => {
   if (!shots[current] || !confirm('Xóa mục này khỏi thư viện của app?')) return;
   const [old] = shots.splice(current, 1);
   dbRun('readwrite', s => s.delete(old.id)); updateThumb(); showShot(current);
+  refreshStorageInfo();
 };
-$('discardBtn').onclick = () => { $('result').hidden = true; releasePreview(); };
-$('shareBtn').onclick = () => {
-  if (!resultFile) return;
-  navigator.share({ files: [resultFile] }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Tải xuống".'); });
+$('discardBtn').onclick = () => { $('result').hidden = true; releasePreview(); refreshStorageInfo(); };
+$('shareBtn').onclick = async () => {
+  if (!resultFile || exporting) return;
+  const f = await getExportFile();
+  if (!f || !navigator.share) return;
+  navigator.share({ files: [f] }).catch(e => { if (e.name !== 'AbortError') toast('Không chia sẻ được, hãy bấm "Tải xuống".'); });
+};
+$('downloadBtn').onclick = async e => {
+  e.preventDefault();
+  if (!resultFile || exporting) return;
+  const f = await getExportFile();
+  if (!f) return;
+  const url = URL.createObjectURL(f);
+  const a = document.createElement('a');
+  a.href = url; a.download = f.name; a.rel = 'noopener';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  toast(`Đã tạo ${f.name} (${fmtBytes(f.size)}) — mở mục Tải xuống / Ảnh để xem.`);
+};
+$('storageRefreshBtn').onclick = () => {
+  ensurePersistentStorage().then(() => toast('Đã kiểm tra dung lượng và xin lưu bền.'));
 };
 dbRun('readonly', s => s.getAll()).then(rows => {
   if (!Array.isArray(rows)) return;
-  const old = rows.sort((a, b) => b.id - a.id).map(r => ({ id: r.id, file: new File([r.blob], r.name, { type: r.type }) }));
+  const old = rows.sort((a, b) => b.id - a.id).map(r => ({ id: r.id, file: new File([r.blob], r.name, { type: r.type }), createdAt: r.createdAt || r.id }));
   shots = shots.concat(old.filter(o => !shots.some(n => n.id === o.id)));
   if (shots.length) lastShotId = Math.max(lastShotId, ...shots.map(s => s.id));
   updateThumb();
+  refreshStorageInfo();
 });
 
 /* ---------- Logo ---------- */
@@ -1851,15 +1991,15 @@ $('removeLogo').onclick = () => {
 };
 
 /* ---------- Hướng dẫn sử dụng ---------- */
-const GUIDE_VERSION = 19;
-const APP_VERSION = 19;
+const GUIDE_VERSION = 20;
+const APP_VERSION = 20;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v19: đã khóa Chế độ 1 · Dấu ảnh và khung Full. Không còn chọn Khung thiết bị hoặc tỷ lệ. Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v20: ảnh chỉ ra máy khi bạn bấm Lưu / Chia sẻ hoặc Tải xuống; thư viện app không tự xóa và có thêm mức chất lượng lưu. Bấm ? để xem “Có gì mới”.');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
@@ -2056,13 +2196,14 @@ $('gridBtn').onclick = () => { opts.grid = !opts.grid; store.set('opts', opts); 
 $('resetBtn').onclick = () => {
   if (!confirm('Khôi phục toàn bộ cài đặt dấu và camera về mặc định?')) return;
   Object.assign(opts, DEFAULT_OPTS);
+  opts.stampMode = 'stamp'; opts.lockStampMode = true; opts.autoSave = false;
   manualTime = null; addrOverride = ''; houseOverride = '';
   store.set('opts', opts); store.del('manualTime'); store.del('addrOverride'); store.del('houseOverride');
   syncControls(); layout(); lastKey = '';
   toast('Đã khôi phục cài đặt mặc định.');
 };
 
-$('settingsBtn').onclick = () => { updateGpsParsedInfo(); updateCamInfo(); $('settings').hidden = false; };
+$('settingsBtn').onclick = () => { updateGpsParsedInfo(); updateCamInfo(); refreshStorageInfo(); $('settings').hidden = false; };
 $('noteQuickBtn').onclick = () => {
   if (recording) return;
   updateGpsParsedInfo(); updateCamInfo();
@@ -2100,6 +2241,7 @@ document.addEventListener('visibilitychange', () => {
 });
 
 syncControls();
+ensurePersistentStorage();
 const savedLogo = store.get('logo', null); if (savedLogo) setLogo(savedLogo);
 if (onboardingPending) openGuide();
 else { startCamera(); startGps(); }

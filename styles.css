@@ -655,6 +655,7 @@ a { color: #2563eb; text-decoration: none; }
   -webkit-user-select: text;
   user-select: text;
 }
+.hint.warn { color: #b91c1c; font-weight: 600; }
 
 .full .panel {
   height: calc(100% - env(safe-area-inset-top));

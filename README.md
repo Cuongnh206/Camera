@@ -3,16 +3,24 @@
 - **Tên ứng dụng:** DA Stamp. **Bản quyền hiển thị:** © Hồng Cường. Bộ icon mới là hình camera + ảnh có đóng dấu/GPS (không dùng chữ DA làm hình chính).
 
 ## Hướng dẫn sử dụng trong app
-- Lần đầu cài/mở trên thiết bị hoặc sau khi có bản hướng dẫn mới, app hiện bảng **Mở quyền & Hướng dẫn** trước khi xin Camera/GPS. Đọc 6 bước quyền thiết bị, bấm **Tiếp tục · Cấp quyền thiết bị**, rồi chấp nhận hộp thoại Camera/Vị trí; Micro được hỏi khi chuyển sang Video. Có link chính thức Apple/Google trong bảng. Trình duyệt không cho website tự bật quyền trong Cài đặt; nếu đã chặn, làm theo bước trên thiết bị rồi tải lại.
-- Bảng kèm 7 bước dùng app: chọn chế độ, vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
+- Lần đầu cài/mở, bảng hướng dẫn hiện trước khi app xin Camera/GPS. Chức năng “Chế độ đóng dấu” đã khóa ở Dấu ảnh; không còn chọn chế độ khác. Đọc 6 bước quyền thiết bị, bấm **Tiếp tục · Cấp quyền thiết bị**, rồi chấp nhận hộp thoại Camera/Vị trí; Micro được hỏi khi chuyển sang Video. Có link chính thức Apple/Google trong bảng. Trình duyệt không cho website tự bật quyền trong Cài đặt; nếu đã chặn, làm theo bước trên thiết bị rồi tải lại.
+- Bảng kèm 7 bước dùng app: chế độ đóng dấu (khóa Chế độ 1), vị trí/địa chỉ, chụp ảnh/quay video, zoom & lấy nét, ánh sáng/màu, lưu & xem lại, cài lên iPhone.
 - Muốn xem lại: bấm nút **?** ở góc trên trái hoặc **Cài đặt → Hướng dẫn sử dụng**. Bấm **Đóng**, **Tiếp tục**, Esc hoặc chạm ra ngoài để đóng.
+
+## Bản cập nhật v20 · Chỉ lưu ra máy khi bạn chọn & thư viện lâu dài
+- Sau khi chụp, ảnh/video chỉ nằm trong **Thư viện app**; chỉ khi bấm **Lưu / Chia sẻ** hoặc **Tải xuống** mới tạo file và đưa sang Thư viện ảnh / ổ đĩa. Không còn tự mở Share Sheet ngay sau khi chụp.
+- Bỏ giới hạn 20 mục, **không tự xóa ảnh cũ**; thư viện dùng IndexedDB, xin lưu bền (`navigator.storage.persist()`), hiển thị dung lượng đã dùng / còn trống / số mục và cảnh báo khi thiết bị gần đầy.
+- Thêm **Chất lượng lưu** (áp dụng khi bấm Lưu / Chia sẻ hoặc Tải xuống):
+  - **Sắc nét nhất (mặc định):** giữ độ phân giải tới 16MP, JPEG 96%.
+  - **Cân bằng:** mục tiêu file ≤ 8MB; **Tiết kiệm:** mục tiêu ≤ 4MB. Hai mức này ưu tiên giữ nguyên độ phân giải và hạ chất lượng JPEG vừa đủ mục tiêu, chỉ thu nhỏ khi vẫn vượt dung lượng.
+- Video giữ nguyên bản ghi MP4/H.264 8–12 Mbps, không nén lại khi lưu.
 
 ## Bản cập nhật v19 · Chỉ khóa Chế độ 1
 - Đã tắt lựa chọn Chế độ 2 và ẩn mọi tùy chỉnh khung thiết bị. Mỗi ảnh/video đều chỉ dùng Dấu ảnh: giờ, ngày, địa chỉ, tọa độ, ghi chú và logo.
 - Khung hình vẫn luôn ở chế độ Full; không còn chọn tỷ lệ khung.
 - Hướng dẫn mở Camera/Vị trí hiện trước khi xin quyền lần đầu; có từng bước cho iPhone, Android, Chrome/Edge và link trợ giúp Apple/Google. Khi quay Video mới hỏi quyền Micro.
 - Chế độ 1 (Dấu ảnh) thành mặc định; GPS sai số >100m báo đỏ, ẩn địa chỉ tự động và in kèm sai số tọa độ.
-- Đánh dấu giờ/ngày và địa chỉ nhập tay, GPS yếu trên dấu ảnh; khung thiết bị tự lấy tên máy và thông tin stream camera thật, không có ô tự nhập. Không bịa khẩu độ, ISO hay tốc độ phơi sáng.
+- Đánh dấu giờ/ngày và địa chỉ nhập tay, GPS yếu trên dấu ảnh; thông số camera chỉ lấy dữ liệu stream thật, không có ô tự nhập. Không bịa khẩu độ, ISO hay tốc độ phơi sáng.
 - Bổ sung xử lý màu dự phòng cho video trên Safari iOS khi Canvas filter không khả dụng; giữ chữ GPS ở chế độ ngang, sửa ngày mẫu 22/12/2026 thành Thứ Ba, bật lại pinch-to-zoom trình duyệt.
 - Đổi nhận diện thành **DA Stamp**, icon camera + ảnh/GPS, bản quyền hiển thị **© Hồng Cường**.
 - Khi mở sau bản cũ, hiện thông báo cập nhật một lần; nội dung đầy đủ nằm ở **Hướng dẫn sử dụng → Có gì mới**.
@@ -59,7 +67,8 @@ Chính sách bắt buộc: https://operations.osmfoundation.org/policies/nominat
 - Ảnh chụp từ khung hình camera web (tối đa khoảng 4K), không có xử lý HDR như app Camera, không ghi EXIF GPS.
 - Chuyển app khác khi đang quay sẽ dừng quay. Nên quay đoạn ngắn (vài phút) để tránh đầy bộ nhớ.
 - Xoay máy giữa lúc quay: video giữ chiều ban đầu, thêm viền đen.
-- Video có thanh thiết bị / dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt. Nếu Canvas `ctx.filter` không dùng được (bao gồm Safari iOS), app dùng xử lý pixel dự phòng cho sáng/tương phản/bão hòa; có thể giảm tốc độ khung hình trên máy yếu.
+- Video có dấu ảnh, zoom, nhiệt độ màu trên mọi trình duyệt. Nếu Canvas `ctx.filter` không dùng được (bao gồm Safari iOS), app dùng xử lý pixel dự phòng cho sáng/tương phản/bão hòa; có thể giảm tốc độ khung hình trên máy yếu.
+- Thư viện IndexedDB nằm trên từng thiết bị/trình duyệt; iOS/Safari có thể thu hồi nếu xóa dữ liệu trang web hoặc gỡ app, và giới hạn dung lượng tùy máy. Nên bấm **Lưu / Chia sẻ** hoặc **Tải xuống** để giữ ảnh quan trọng trong Thư viện ảnh / ổ đĩa.
 - Có thể phóng to trang bằng cử chỉ trình duyệt; giao diện ngang giữ chữ GPS hiển thị.
 - Đã kiểm thử tự động trên Chrome (giả lập camera/GPS); chưa thể kiểm thử trực tiếp trên iPhone thật trong môi trường này.
 - Đóng dấu dùng giờ và GPS của điện thoại; không phải bằng chứng chống chỉnh sửa.

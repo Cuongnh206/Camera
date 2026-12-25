@@ -18,6 +18,7 @@
 </head>
 <body>
 <main id="app">
+  <div id="uiNotice" class="uiNotice" role="status" hidden></div>
   <header>
     <div class="hdrLeft">
       <button id="settingsBtn" class="topIcon" type="button" aria-label="Tùy chỉnh" title="Tùy chỉnh">
@@ -232,16 +233,26 @@
       <label class="rangeRow"><span>Tăng độ nét ảnh (Sharpen)</span><b id="sharpnessVal">25%</b>
         <input id="sharpness" type="range" min="0" max="100" step="5">
       </label>
-      <label class="selRow">Chất lượng ảnh JPEG
-        <select data-opt="jpegQ">
-          <option value="88">88% (nhẹ)</option>
-          <option value="95">95% (cân bằng - khuyên dùng)</option>
-          <option value="98">98% (nét tối đa)</option>
+      <label class="selRow">Chất lượng lưu (khi bấm Lưu / Tải xuống)
+        <select data-opt="saveQuality">
+          <option value="best">Sắc nét nhất — giữ độ phân giải (JPEG 96%)</option>
+          <option value="balanced">Cân bằng — nét, file mục tiêu ≤ 8MB</option>
+          <option value="small">Tiết kiệm — gọn nhẹ, file mục tiêu ≤ 4MB</option>
         </select>
       </label>
+      <p class="hint">Ảnh gốc trong app tối đa 16MP được giữ ở JPEG 96%; khi bấm <b>Lưu / Chia sẻ</b> hoặc <b>Tải xuống</b> mới tạo file đưa ra máy theo mức trên. Mức Cân bằng / Tiết kiệm ưu tiên giữ nguyên độ phân giải và hạ chất lượng vừa đủ mục tiêu, chỉ thu nhỏ khi vẫn vượt dung lượng. Video giữ nguyên bản ghi MP4/H.264 8–12 Mbps, không nén lại.</p>
       <label class="sw">Lưới căn khung 3×3<input type="checkbox" data-opt="grid"></label>
       <label class="sw">Lật gương camera trước<input type="checkbox" data-opt="mirror"></label>
-      <label class="sw">Chụp xong mở bảng lưu ngay<input type="checkbox" data-opt="autoSave"></label>
+      <p class="hint"><b>Không tự lưu ra máy:</b> sau khi chụp, ảnh/video nằm trong Thư viện app; chỉ khi bạn bấm <b>Lưu / Chia sẻ</b> hoặc <b>Tải xuống</b> thì file mới được đưa sang Thư viện ảnh / ổ đĩa.</p>
+    </div>
+
+    <div class="group" id="storageGroup">
+      <h3>Thư viện &amp; Dung lượng</h3>
+      <p id="storageInfo" class="hint">Đang kiểm tra dung lượng…</p>
+      <p class="hint">App lưu ảnh/video trong IndexedDB trên chính thiết bị này, <b>không tự xóa mục cũ</b> và tận dụng dung lượng còn trống. Trình duyệt hoặc hệ điều hành vẫn có thể thu hồi dữ liệu nếu bạn xóa dữ liệu trang web / gỡ app; hãy lưu các ảnh quan trọng ra Thư viện ảnh hoặc ổ đĩa.</p>
+      <div class="row compact">
+        <button id="storageRefreshBtn" class="btn" type="button">Kiểm tra dung lượng &amp; xin lưu bền</button>
+      </div>
     </div>
 
     <div class="group" id="colorGroup">
@@ -263,9 +274,9 @@
       <p class="hint">Auto tự cân bằng sáng, tương phản và màu da/trắng theo khung hình. Các thanh trượt vẫn cộng thêm theo ý bạn.</p>
     </div>
 
-    <div class="group" id="deviceGroup" hidden>
-      <h3>Khung thiết bị đã bị khóa — Chế độ 1</h3>
-      <p class="hint">Không cung cấp thêm khung thiết bị. Dấu ảnh luôn gồm giờ, địa chỉ, ghi chú và logo.</p>
+    <div class="group" hidden>
+      <h3>Chế độ khóa</h3>
+      <p class="hint">DA Stamp chỉ dùng Chế độ 1 · Dấu ảnh.</p>
     </div>
 
     <div class="group" id="logoGroup">
@@ -289,7 +300,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 19</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 20</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -319,15 +330,13 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v19 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v20 · Có gì mới</h3>
       <ul>
-        <li><b>Chế độ 1 · Dấu ảnh</b> được khóa cố định; không còn chọn Chế độ 2.</li>
-        <li><b>GPS kém chính xác:</b> báo đỏ khi sai số trên 100m, không tự in địa chỉ nhà; tọa độ luôn kèm sai số.</li>
-        <li><b>Ảnh trung thực hơn:</b> giờ/ngày và địa chỉ nhập tay được đánh dấu; camera chỉ hiện tên máy, trước/sau, độ phân giải, FPS và zoom mà trình duyệt thực sự cung cấp.</li>
-        <li><b>Video iPhone:</b> có xử lý màu dự phòng nếu trình duyệt không hỗ trợ bộ lọc Canvas; máy yếu có thể quay ít mượt hơn.</li>
-        <li><b>Đã sửa:</b> chữ GPS không mất ở màn hình ngang, ngày 22/12/2026 ghi đúng Thứ Ba, cho phép phóng to trang.</li>
-        <li><b>Khung Full:</b> luôn lấp đầy vùng xem trước; đã bỏ nút và danh sách đổi tỷ lệ, vẫn giữ zoom và đổi camera.</li>
-        <li><b>Nhận diện PWA:</b> icon camera/GPS và tên DA Stamp có URL mới để iPhone nhận bản mới; nội dung app cập nhật khi mở online, không cần xóa shortcut để dùng bản cập nhật.</li>
+        <li><b>Chỉ lưu ra máy khi bạn chọn:</b> sau khi chụp, phải bấm <b>Lưu / Chia sẻ</b> hoặc <b>Tải xuống</b> thì file mới được tạo và đưa sang Thư viện ảnh / ổ đĩa; app không tự lưu ngầm ra máy.</li>
+        <li><b>Thư viện lưu lâu hơn:</b> bỏ giới hạn 20 mục và không tự xóa ảnh cũ; app xin quyền lưu bền (persist), hiển thị dung lượng đã dùng / còn trống và cảnh báo khi gần đầy.</li>
+        <li><b>Chất lượng lưu:</b> Sắc nét nhất (giữ độ phân giải tới 16MP, JPEG 96%), Cân bằng (mục tiêu ≤ 8MB), Tiết kiệm (≤ 4MB). Ảnh chỉ nén lại lúc bạn lưu, ưu tiên giữ độ phân giải và độ nét.</li>
+        <li><b>Chế độ 1 · Dấu ảnh</b> vẫn khóa cố định; khung Full; video giữ nguyên bản ghi H.264/MP4 8–12 Mbps, không nén lại.</li>
+        <li><b>Giữ từ v19:</b> GPS sai số &gt;100m báo đỏ và ẩn địa chỉ tự động; giờ/ngày và địa chỉ nhập tay được đánh dấu; video iPhone có xử lý màu dự phòng; ngày 22/12/2026 đúng Thứ Ba.</li>
       </ul>
     </section>
 
@@ -337,7 +346,7 @@
         <h4>Chọn chế độ đóng dấu</h4>
         <p>Bấm nút <b>☰</b> góc trên trái → mục <b>Chế độ đóng dấu</b>:<br>
         • <b>Chế độ 1 · Dấu ảnh (mặc định):</b> giờ, ngày, địa chỉ, tọa độ, ghi chú, logo.<br>
-        Chế độ này được khóa cố định; không còn chọn Chế độ 2 · Khung thiết bị.</p>
+        Chế độ này được khóa cố định và không thể đổi sang khung khác.</p>
       </div>
     </div>
 
@@ -377,7 +386,7 @@
       <span class="guideNum">6</span>
       <div>
         <h4>Lưu &amp; xem lại</h4>
-        <p>Sau khi chụp, bấm <b>Lưu / Chia sẻ</b> → trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b>, hoặc bấm <b>Tải xuống</b>. Ảnh đã lưu nằm trong <b>Thư viện</b> (nút góc dưới trái).</p>
+        <p>Sau khi chụp, ảnh/video nằm trong <b>Thư viện app</b> (nút góc dưới trái). Chỉ khi bấm <b>Lưu / Chia sẻ</b> → trên iPhone chọn <b>Lưu hình ảnh</b> / <b>Lưu video</b>, hoặc bấm <b>Tải xuống</b>, file mới được đưa ra Thư viện ảnh / ổ đĩa. Chọn mức <b>Chất lượng lưu</b> trong Cài đặt để cân bằng độ nét và dung lượng.</p>
       </div>
     </div>
 
