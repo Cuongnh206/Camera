@@ -680,6 +680,9 @@ a { color: #2563eb; text-decoration: none; }
   max-width: 100%;
   max-height: 100%;
   -webkit-touch-callout: default;
+  -webkit-user-select: auto;
+  user-select: auto;
+  pointer-events: auto;
   touch-action: pan-y;
   -webkit-user-drag: none;
   will-change: transform;

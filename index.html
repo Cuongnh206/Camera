@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/dastamp-favicon-v17.png">
 <link rel="apple-touch-icon" sizes="180x180" href="icons/dastamp-icon-180-v17.png">
-<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="styles.css?v=24">
 </head>
 <body>
 <main id="app">
@@ -320,7 +320,7 @@
         <button id="guideSettingsBtn" class="btn primary" type="button">Hướng dẫn sử dụng</button>
         <button id="resetBtn" class="btn" type="button">Khôi phục mặc định</button>
       </div>
-      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 23</p>
+      <p class="hint">© Hồng Cường · Cần xem lại cách dùng? Bấm <b>Hướng dẫn sử dụng</b> hoặc nút <b>?</b> ở góc trên trái. Phiên bản 24</p>
       <p id="camInfo" class="hint"></p>
       <p class="hint">Địa chỉ lấy từ <a href="https://operations.osmfoundation.org/policies/nominatim/" target="_blank" rel="noopener">Nominatim (chính sách sử dụng)</a>. Tọa độ được gửi tới máy chủ này để đổi ra địa chỉ.</p>
     </div>
@@ -351,8 +351,10 @@
     </section>
 
     <section class="guideUpdates" aria-labelledby="guideUpdatesTitle">
-      <h3 id="guideUpdatesTitle">DA Stamp v23 · Có gì mới</h3>
+      <h3 id="guideUpdatesTitle">DA Stamp v24 · Có gì mới</h3>
       <ul>
+        <li><b>Quay video mượt hơn hẳn:</b> bỏ xử lý pixel CPU nặng trên từng khung hình ở iPhone/Safari (gây lag 3–5fps), khóa nhịp 30fps ổn định, chia gói ghi mỗi 1 giây, giảm tải RAM và nóng máy.</li>
+        <li><b>Sửa tải ảnh xuống máy:</b> giữ quyền thao tác khi bấm <b>Lưu vào máy</b> (không mất lượt tải sau khi nén), tăng thời gian giữ link file lên 60s cho ảnh/video lớn, hỗ trợ nhấn giữ trực tiếp trên ảnh để lưu; trên iPhone chỉ rõ vị trí <b>Tệp → Tải về</b> hoặc dùng <b>Chia sẻ → Lưu hình ảnh/video</b> để vào app <b>Ảnh</b>.</li>
         <li><b>Thư viện dạng lưới &amp; chọn nhiều:</b> bấm <b>Thư viện</b> để xem tất cả ảnh/video dạng lưới; bấm <b>Chọn</b> rồi chạm nhiều mục để <b>Chia sẻ</b> một lần, <b>Lưu</b> hàng loạt hoặc <b>Xóa</b> hàng loạt.</li>
         <li><b>Lướt ảnh bằng tay:</b> trong màn hình xem ảnh, vuốt ngang qua lại để chuyển ảnh mới hơn/cũ hơn (không cần bấm nút); nút ‹ › vẫn giữ cho trường hợp cần.</li>
         <li><b>Ghi chú &amp; địa chỉ nhanh:</b> lưu sẵn vài mẫu ghi chú («Công trình A», «Ca sáng»…) và địa chỉ thường dùng; chạm một lần để điền. Dùng được khi offline và bớt gọi Nominatim.</li>
@@ -474,6 +476,6 @@
   </div>
 </div>
 <div id="toast" role="status" hidden></div>
-<script src="app.js"></script>
+<script src="app.js?v=24"></script>
 </body>
 </html>

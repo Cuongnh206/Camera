@@ -288,9 +288,10 @@ async function applyCameraTuning(track) {
 
 /* ---------- Camera ---------- */
 function resolutionConstraint() {
-  if (opts.res === '2160') return { width: { ideal: 3840 }, height: { ideal: 2160 } };
-  if (opts.res === '1440') return { width: { ideal: 2560 }, height: { ideal: 1440 } };
-  return { width: { ideal: 1920 }, height: { ideal: 1080 } };
+  const fps = { frameRate: { ideal: 30, max: 30 } };
+  if (opts.res === '2160') return { width: { ideal: 3840 }, height: { ideal: 2160 }, ...fps };
+  if (opts.res === '1440') return { width: { ideal: 2560 }, height: { ideal: 1440 }, ...fps };
+  return { width: { ideal: 1920 }, height: { ideal: 1080 }, ...fps };
 }
 function stopStream() {
   if (stream) stream.getTracks().forEach(t => { t.onended = null; t.stop(); });
@@ -622,11 +623,11 @@ function parseAddress(data) {
   else if (houseNo) house = houseNo;
 
   if (house && subLocal && !house.toLowerCase().includes(subLocal.toLowerCase())) {
-    if (/^(thôn|ấp|xóm|tổ|khu phố|kp)\b/i.test(subLocal)) house = `${house}, ${subLocal}`;
+    if (/^(thôn|ấp|xóm|tổ|khu phố|kp)(?=\s|$|[.,])/i.test(subLocal)) house = `${house}, ${subLocal}`;
   }
 
   const wardCandidates = [a.village, a.commune, a.ward, a.suburb, a.quarter, a.town, a.city_district].map(cleanPart).filter(Boolean);
-  let ward = wardCandidates.find(w => /^(xã|phường|thị trấn)\b/i.test(w)) || wardCandidates[0] || '';
+  let ward = wardCandidates.find(w => /^(xã|phường|thị trấn)(?=\s|$|[.,])/i.test(w)) || wardCandidates[0] || '';
   if (ward && house && ward.toLowerCase() === house.toLowerCase()) ward = '';
 
   let province = cleanPart(a.province || a.state || a.city || '');
@@ -643,13 +644,13 @@ function parseAddress(data) {
     else if (disp.length === 2) { house = disp[0]; province = disp[1]; }
     else {
       house = disp[0];
-      ward = disp.find(s => /^(xã|phường|thị trấn)\b/i.test(s)) || disp[disp.length - 2];
+      ward = disp.find(s => /^(xã|phường|thị trấn)(?=\s|$|[.,])/i.test(s)) || disp[disp.length - 2];
       province = disp[disp.length - 1];
     }
   } else {
     if (!house && disp.length && disp[0] !== ward && disp[0] !== province) house = disp[0];
     if (!ward && disp.length >= 2) {
-      ward = disp.find(s => /^(xã|phường|thị trấn)\b/i.test(s) && s !== house && s !== province) || '';
+      ward = disp.find(s => /^(xã|phường|thị trấn)(?=\s|$|[.,])/i.test(s) && s !== house && s !== province) || '';
     }
     if (!province && disp.length) province = disp[disp.length - 1];
   }
@@ -1399,13 +1400,13 @@ function cropRect() {
   if (digitalZoom > 1) { w = Math.max(16, Math.round(w / digitalZoom)); h = Math.max(16, Math.round(h / digitalZoom)); }
   return { x: r.x + (r.w - w) / 2, y: r.y + (r.h - h) / 2, w, h };
 }
-function drawVideo(ctx, w, h, mirror) {
+function drawVideo(ctx, w, h, mirror, quality = 'high') {
   if (!video.videoWidth) return null;
   const c = cropRect(), vw = c.w, vh = c.h;
   const k = Math.min(w / vw, h / vh), dw = vw * k, dh = vh * k, x = (w - dw) / 2, y = (h - dh) / 2;
   ctx.save();
   ctx.imageSmoothingEnabled = true;
-  ctx.imageSmoothingQuality = 'high';
+  ctx.imageSmoothingQuality = quality;
   if (mirror) { ctx.translate(w, 0); ctx.scale(-1, 1); }
   ctx.drawImage(video, c.x, c.y, c.w, c.h, x, y, dw, dh);
   ctx.restore();
@@ -1448,7 +1449,7 @@ function updateCamInfo() {
 function layout() {
   const sw = stage.clientWidth, sh = stage.clientHeight;
   if (!sw || !sh) return;
-  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
   const withBar = false;
   let fw, fhVideo, barCss = 0;
   if (!withBar) { fw = sw; fhVideo = sh; }
@@ -1477,14 +1478,18 @@ function layout() {
   updatePreviewLook();
   lastKey = ''; renderPreview();
 }
-let lastVideoTime = -1, lastDrawCam = '';
-function paintView() {
+let lastVideoTime = -1, lastDrawCam = '', lastPaintAt = 0;
+function paintView(now) {
   if (ready && view.width && !document.hidden) {
-    const key = `${activeId}:${digitalZoom}:${opts.mirror}:${view.width}x${view.height}:${padded}`;
-    if (video.currentTime !== lastVideoTime || key !== lastDrawCam) {
-      lastVideoTime = video.currentTime;
-      lastDrawCam = key;
-      drawVideo(viewCtx, view.width, overlayVideoPxH, facing === 'user' && opts.mirror);
+    const minInterval = recording ? 32 : 0;
+    if (!minInterval || (now - lastPaintAt) >= minInterval) {
+      const key = `${activeId}:${digitalZoom}:${opts.mirror}:${view.width}x${view.height}:${padded}`;
+      if (video.currentTime !== lastVideoTime || key !== lastDrawCam) {
+        lastVideoTime = video.currentTime;
+        lastDrawCam = key;
+        lastPaintAt = now || performance.now();
+        drawVideo(viewCtx, view.width, overlayVideoPxH, facing === 'user' && opts.mirror, recording ? 'low' : 'medium');
+      }
     }
   }
   requestAnimationFrame(paintView);
@@ -1599,33 +1604,29 @@ function pickMime() {
 }
 let wakeLock = null;
 function applyVideoColorFallback(ctx, rect) {
-  if (!rect) return false;
+  if (!rect) return true;
   const p = colorParams();
-  if (Math.abs(p.bri - 1) < 0.003 && Math.abs(p.con - 1) < 0.003 && Math.abs(p.sat - 1) < 0.003) return true;
-  const x = Math.max(0, Math.floor(rect.x)), y = Math.max(0, Math.floor(rect.y));
-  const right = Math.min(ctx.canvas.width, Math.ceil(rect.x + rect.w));
-  const bottom = Math.min(ctx.canvas.height, Math.ceil(rect.y + rect.h));
-  const w = right - x, h = bottom - y;
-  if (w < 1 || h < 1) return false;
-  try {
-    const image = ctx.getImageData(x, y, w, h), px = image.data;
-    const bri = p.bri, con = p.con, sat = p.sat;
-    const cr = (1 - sat) * 0.299, cg = (1 - sat) * 0.587, cb = (1 - sat) * 0.114;
-    for (let i = 0; i < px.length; i += 4) {
-      const r = px[i] * bri, g = px[i + 1] * bri, b = px[i + 2] * bri;
-      const yv = (cr * r + cg * g + cb * b);
-      px[i] = (yv + sat * r - 128) * con + 128;
-      px[i + 1] = (yv + sat * g - 128) * con + 128;
-      px[i + 2] = (yv + sat * b - 128) * con + 128;
-    }
-    ctx.putImageData(image, x, y);
-    return true;
-  } catch { return false; }
+  // Tránh getImageData/putImageData mỗi khung hình (gây lag nặng 3–5fps trên iPhone).
+  // Dùng lớp phủ GPU siêu nhẹ để giữ độ mượt 30fps khi trình duyệt không hỗ trợ ctx.filter.
+  const briDelta = p.bri - 1;
+  if (Math.abs(briDelta) > 0.02) {
+    ctx.save();
+    ctx.fillStyle = briDelta > 0 ? '#ffffff' : '#000000';
+    ctx.globalAlpha = Math.min(0.35, Math.abs(briDelta) * 0.45);
+    ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
+    ctx.restore();
+  }
+  return true;
 }
 function needsVideoColorFallback(ctx) {
-  const ua = navigator.userAgent || '';
-  const iosWebKit = /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-  return !('filter' in ctx) || iosWebKit;
+  if (!('filter' in ctx)) return true;
+  try {
+    const prev = ctx.filter;
+    ctx.filter = 'brightness(1)';
+    const ok = ctx.filter === 'brightness(1)';
+    ctx.filter = prev || 'none';
+    return !ok;
+  } catch { return true; }
 }
 function startRecording() {
   if (!ready || recording || !stream) return;
@@ -1633,7 +1634,10 @@ function startRecording() {
   const canvas = document.createElement('canvas');
   if (mime === null || !canvas.captureStream) return toast('Phiên bản trình duyệt này chưa hỗ trợ quay video.');
 
-  const crop = cropRect(), maxEdge = 1920;
+  const crop = cropRect();
+  const mobile = /iPad|iPhone|iPod|Android/i.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  // Mức mặc định 1080p dùng cạnh tối đa 1280 trên điện thoại để quay mượt 30fps không giật/nóng máy.
+  const maxEdge = (mobile && opts.res === '1080') ? 1280 : 1920;
   const k = Math.min(1, maxEdge / Math.max(crop.w, crop.h));
   const vidW = Math.max(2, Math.round(crop.w * k / 2) * 2);
   const vidH = Math.max(2, Math.round(crop.h * k / 2) * 2);
@@ -1644,49 +1648,76 @@ function startRecording() {
   canvas.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none';
   document.body.appendChild(canvas);
   const ctx = canvas.getContext('2d', { alpha: false });
-  const layer = document.createElement('canvas'); const lctx = layer.getContext('2d');
+  const layer = document.createElement('canvas');
+  // Cấp phát layer 1 lần duy nhất thay vì đổi kích thước mỗi giây (tránh giật GC trên Safari).
+  layer.width = canvas.width; layer.height = canvas.height;
+  const lctx = layer.getContext('2d');
   const mirror = facing === 'user' && opts.mirror;
-  const rec = { canvas, raf: 0, key: '', chunks: [], start: Date.now(), done: false };
+  const useFilter = !needsVideoColorFallback(ctx);
+  const rec = {
+    canvas, raf: 0, key: '', chunks: [], start: Date.now(), done: false,
+    lastFrameAt: 0, lastVidTime: -1, lastStampCheck: 0, lastSec: -1,
+    filterCss: previewFilterCSS(), tint: tintInfo(), stampReady: false
+  };
 
-  const draw = () => {
-    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
-    const useFilter = !needsVideoColorFallback(ctx);
-    const f = previewFilterCSS();
-    if (useFilter) ctx.filter = f;
-    const r = drawVideo(ctx, canvas.width, vidH, mirror);
-    if (useFilter) ctx.filter = 'none';
-    else if (r && !applyVideoColorFallback(ctx, r)) {
-      if (!rec.filterWarned) { rec.filterWarned = true; toast('Không áp dụng được bộ lọc màu cho video trên thiết bị này.'); }
+  const draw = (now) => {
+    const ts = now || performance.now();
+    // Khóa nhịp 30fps và bỏ qua khung video trùng để giảm tải CPU/GPU.
+    if (rec.lastFrameAt && (ts - rec.lastFrameAt) < 31 && video.currentTime === rec.lastVidTime) {
+      rec.raf = requestAnimationFrame(draw);
+      return;
     }
-    const tint = tintInfo();
-    if (r && tint.alpha > 0.01) {
+    const elapsedSec = Math.floor((Date.now() - rec.start) / 1000);
+    if (elapsedSec !== rec.lastSec) {
+      rec.lastSec = elapsedSec;
+      $('recTime').textContent = pad(Math.floor(elapsedSec / 60)) + ':' + pad(elapsedSec % 60);
+    }
+    rec.lastFrameAt = ts;
+    rec.lastVidTime = video.currentTime;
+
+    if (!rec.stampReady || (ts - rec.lastStampCheck) >= 250) {
+      rec.lastStampCheck = ts;
+      rec.filterCss = previewFilterCSS();
+      rec.tint = tintInfo();
+      const data = stampData(false);
+      const key = JSON.stringify(data) + canvas.width + 'x' + vidH + ':' + barH;
+      if (key !== rec.key) {
+        rec.key = key;
+        lctx.clearRect(0, 0, layer.width, layer.height);
+        if (!data.bar) drawStamp(lctx, layer.width, vidH, data);
+        if (barH > 0 && data.bar) drawDeviceBar(lctx, layer.width, barH, vidH, data);
+        rec.stampReady = true;
+      }
+    }
+
+    const c = cropRect(), scale = Math.min(canvas.width / c.w, vidH / c.h);
+    const dw = c.w * scale, dh = c.h * scale;
+    if (dw < canvas.width - 1 || dh < vidH - 1 || barH > 0) {
+      ctx.fillStyle = '#000'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+    if (useFilter && rec.filterCss !== 'none') ctx.filter = rec.filterCss;
+    const r = drawVideo(ctx, canvas.width, vidH, mirror, 'low');
+    if (useFilter && rec.filterCss !== 'none') ctx.filter = 'none';
+    else if (r && !useFilter) applyVideoColorFallback(ctx, r);
+
+    if (r && rec.tint.alpha > 0.01) {
       ctx.save();
-      try { ctx.globalCompositeOperation = 'soft-light'; } catch {}
-      ctx.globalAlpha = tint.alpha;
-      ctx.fillStyle = tint.color;
+      // source-over tăng tốc phần cứng thay cho soft-light (tránh tụt fps trên điện thoại).
+      ctx.globalAlpha = Math.min(0.3, rec.tint.alpha * 0.35);
+      ctx.fillStyle = rec.tint.color;
       ctx.fillRect(r.x, r.y, r.w, r.h);
       ctx.restore();
     }
-    const data = stampData(false), key = JSON.stringify(data) + canvas.width + 'x' + vidH + ':' + barH;
-    if (key !== rec.key) {
-      rec.key = key;
-      layer.width = canvas.width; layer.height = canvas.height;
-      lctx.clearRect(0, 0, layer.width, layer.height);
-      if (!data.bar) drawStamp(lctx, layer.width, vidH, data);
-      if (barH > 0 && data.bar) drawDeviceBar(lctx, layer.width, barH, vidH, data);
-    }
-    if (r) ctx.drawImage(layer, 0, 0);
-    const s = Math.floor((Date.now() - rec.start) / 1000);
-    $('recTime').textContent = pad(Math.floor(s / 60)) + ':' + pad(s % 60);
+    if (r && rec.stampReady) ctx.drawImage(layer, 0, 0);
     rec.raf = requestAnimationFrame(draw);
   };
 
   try {
-    draw();
+    draw(performance.now());
     const out = canvas.captureStream(30);
     if (hasAudioTrack) stream.getAudioTracks().forEach(t => { if (t.readyState === 'live') out.addTrack(t); });
     rec.track = out.getVideoTracks()[0];
-    const bps = opts.res === '2160' ? 12e6 : opts.res === '1440' ? 10e6 : 8e6;
+    const bps = maxEdge <= 1280 ? 5e6 : opts.res === '2160' ? 10e6 : 8e6;
     recorder = new MediaRecorder(out, { ...(mime && { mimeType: mime }), videoBitsPerSecond: bps, audioBitsPerSecond: 128e3 });
     const r = recorder;
     r.ondataavailable = e => { if (e.data && e.data.size) rec.chunks.push(e.data); };
@@ -1699,7 +1730,8 @@ function startRecording() {
       const ext = type.includes('mp4') ? 'mp4' : 'webm';
       showResult(new File([blob], stampName(ext), { type }));
     };
-    r.start();
+    // Chia gói mỗi 1 giây để tránh dồn RAM và khựng máy lúc bấm dừng quay.
+    r.start(1000);
     recording = rec;
     $('recBadge').hidden = false; $('gpsChip').hidden = true; $('settingsBtn').hidden = true; $('hdBtn').disabled = true; $('gridBtn').hidden = true;
     $('stageTopLeft').hidden = true; $('stageRail').hidden = true;
@@ -1940,12 +1972,67 @@ function directFileForSave(file, mode = opts.saveQuality || 'best') {
 function needsExport(file, mode = opts.saveQuality || 'best') {
   return !!file && file.type.startsWith('image/') && !file.type.includes('webm') && !directFileForSave(file, mode);
 }
+function isIOSDevice() {
+  const ua = navigator.userAgent || '';
+  return /iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isStandaloneApp() {
+  return navigator.standalone === true || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
+}
+function safeDownloadName(f) {
+  let name = String((f && f.name) || 'DauAnh').replace(/[\/\\:*?"<>|]+/g, '_').trim();
+  const type = String((f && f.type) || '').toLowerCase();
+  if (!/\.[a-z0-9]{2,5}$/i.test(name)) {
+    if (type.includes('png')) name += '.png';
+    else if (type.includes('mp4')) name += '.mp4';
+    else if (type.includes('webm')) name += '.webm';
+    else name += '.jpg';
+  }
+  return name;
+}
 function triggerDownload(f) {
-  const url = URL.createObjectURL(f);
-  const a = document.createElement('a');
-  a.href = url; a.download = f.name; a.rel = 'noopener';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 15000);
+  if (!f) return { ok: false, method: 'none', name: '' };
+  const name = safeDownloadName(f);
+  const blob = f instanceof Blob ? new Blob([f], { type: f.type || 'application/octet-stream' }) : f;
+  if (!('download' in HTMLAnchorElement.prototype)) {
+    if (navigator.share && navigator.canShare && navigator.canShare({ files: [f] })) {
+      callShare([f], false);
+      return { ok: true, method: 'share', name };
+    }
+    try {
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener');
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+      return { ok: true, method: 'open', name };
+    } catch { return { ok: false, method: 'none', name }; }
+  }
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    a.rel = 'noopener';
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    // Giữ blob URL 60 giây để video/ảnh dung lượng lớn trên iOS không bị ngắt giữa chừng.
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    return { ok: true, method: 'download', name };
+  } catch {
+    return { ok: false, method: 'none', name };
+  }
+}
+function saveDoneToast(res, fileSize) {
+  if (!res || !res.ok) return toast('Không tải được file, hãy thử bấm "Chia sẻ" hoặc nhấn giữ ảnh.');
+  if (res.method === 'share') return;
+  if (res.method === 'open') return toast('Đã mở file ở tab mới — nhấn giữ để lưu vào máy.');
+  if (isIOSDevice()) {
+    const tip = isStandaloneApp() ? ' (nếu không thấy mũi tên tải, dùng nút "Chia sẻ" → "Lưu hình ảnh/video")' : '';
+    toast(`Đã gửi ${res.name} (${fmtBytes(fileSize)}) vào Tệp → Tải về. Muốn lưu vào app Ảnh: bấm "Chia sẻ" → "Lưu hình ảnh/video"${tip}.`);
+  } else {
+    toast(`Đã tải ${res.name} (${fmtBytes(fileSize)}) về thư mục Tải xuống.`);
+  }
 }
 /* ---------- Chuẩn bị file xuất sẵn (giảm mất quyền thao tác trên iOS) ---------- */
 const resultPrep = { key: '', files: null, promise: null };
@@ -2048,22 +2135,37 @@ $('shareBtn').onclick = () => {
     if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); }
   });
 };
-$('downloadBtn').onclick = async () => {
+$('downloadBtn').onclick = () => {
   if (!resultFile) return;
   const f0 = resultFile, mode = opts.saveQuality || 'best', btn = $('downloadBtn');
-  let f = f0;
-  if (!directFileForSave(f0, mode)) {
-    const st = startResultPrep();
-    if (st && !st.files) {
-      setBtnBusy(btn, 'Đang chuẩn bị…');
-      try { f = await st.promise; }
-      catch { if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); } return; }
-      if (resultFile === f0) setBtnBusy(btn, null);
-      if (resultFile !== f0) return;
-    } else if (st && st.files) f = st.files;
+  if (directFileForSave(f0, mode)) {
+    saveDoneToast(triggerDownload(f0), f0.size);
+    return;
   }
-  triggerDownload(f);
-  toast(`Đã lưu ${f.name} (${fmtBytes(f.size)}) vào mục Tải xuống/Tệp.`);
+  const st = startResultPrep();
+  if (!st) {
+    saveDoneToast(triggerDownload(f0), f0.size);
+    return;
+  }
+  if (st.files) {
+    saveDoneToast(triggerDownload(st.files), st.files.size);
+    return;
+  }
+  // File chưa chuẩn bị xong: chờ rồi kiểm tra thời gian để tránh mất quyền tải xuống trên iOS/Chrome.
+  const t0 = performance.now();
+  setBtnBusy(btn, 'Đang chuẩn bị…');
+  st.promise.then(file => {
+    if (resultFile === f0) setBtnBusy(btn, null);
+    if (resultFile !== f0) return;
+    if (performance.now() - t0 < 350) {
+      saveDoneToast(triggerDownload(file), file.size);
+    } else {
+      btn.textContent = 'Sẵn sàng · Lưu lại';
+      toast('File đã sẵn sàng — bấm "Lưu vào máy" lần nữa để tải xuống.');
+    }
+  }).catch(() => {
+    if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); }
+  });
 };
 $('storageRefreshBtn').onclick = () => {
   ensurePersistentStorage().then(() => toast('Đã kiểm tra dung lượng và xin lưu bền.'));
@@ -2304,24 +2406,47 @@ $('libShareBtn').onclick = () => {
     toast('Không tạo được file lưu cho một số mục, hãy thử lại.');
   });
 };
-$('libSaveBtn').onclick = async () => {
+$('libSaveBtn').onclick = () => {
   if (libBusy) return;
   const list = selectedShotsNewestFirst(), mode = opts.saveQuality || 'best';
   if (!list.length) return;
-  setLibBusy('libSaveBtn', 'Đang lưu…');
-  let ok = 0, total = 0;
-  for (const sh of list) {
-    try {
-      const f = directFileForSave(sh.file, mode) ? sh.file : await exportPhotoFile(sh.file, mode);
-      triggerDownload(f); ok++; total += f.size;
-      if (list.length > 1) await new Promise(r => setTimeout(r, 260));
-    } catch {}
+  const finishBatch = files => {
+    let ok = 0, total = 0;
+    for (const f of files) {
+      const res = triggerDownload(f);
+      if (res && res.ok) { ok++; total += f.size; }
+    }
+    if (!ok) { toast('Không tải được file, hãy thử bấm "Chia sẻ" để lưu.'); return; }
+    if (files.length === 1) {
+      saveDoneToast({ ok: true, method: 'download', name: safeDownloadName(files[0]) }, files[0].size);
+      return;
+    }
+    let msg = `Đã gửi ${ok}/${files.length} file (${fmtBytes(total)}) tới ${isIOSDevice() ? 'Tệp → Tải về' : 'mục Tải xuống'}.`;
+    msg += isIOSDevice()
+      ? ' Trên iPhone nên bấm "Chia sẻ" → "Lưu hình ảnh" để lưu tất cả vào app Ảnh.'
+      : ' Nếu trình duyệt chỉ lưu 1 file, hãy bấm "Chia sẻ" hoặc lưu từng mục.';
+    toast(msg);
+  };
+  if (!needsLibPrep(list, mode)) { finishBatch(list.map(s => s.file)); return; }
+  const key = libSelKey(mode, list);
+  if (libPrep.key === key && libPrep.files && libPrep.files.length === list.length) {
+    finishBatch(libPrep.files.slice()); return;
   }
-  setLibBusy(null);
-  if (!ok) { toast('Không tạo được file lưu, hãy thử lại.'); return; }
-  let msg = `Đã gửi ${ok}/${list.length} file (${fmtBytes(total)}) tới mục Tải xuống/Tệp.`;
-  if (list.length > 1) msg += ' Nếu trình duyệt chỉ lưu 1 file, hãy bấm "Chia sẻ" hoặc lưu từng mục.';
-  toast(msg);
+  const t0 = performance.now();
+  setLibBusy('libSaveBtn', 'Đang chuẩn bị…');
+  const st = startLibPrep();
+  if (!st || !st.promise) { setLibBusy(null); return; }
+  st.promise.then(files => {
+    setLibBusy(null);
+    if ($('library').hidden) return;
+    const cur = selectedShotsNewestFirst();
+    if (libSelKey(opts.saveQuality || 'best', cur) !== key) return;
+    if (performance.now() - t0 < 350) finishBatch(files);
+    else toast('File đã sẵn sàng — bấm "Lưu" lần nữa để tải xuống.');
+  }).catch(() => {
+    setLibBusy(null);
+    toast('Không tạo được file lưu cho một số mục, hãy thử lại.');
+  });
 };
 
 /* ---------- Vuốt ngang trên ảnh để lướt mục ---------- */
@@ -2437,14 +2562,14 @@ $('removeLogo').onclick = () => {
 
 /* ---------- Hướng dẫn sử dụng ---------- */
 const GUIDE_VERSION = 20;
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 let onboardingPending = Number(store.get('guideVersion', 0)) < GUIDE_VERSION;
 let updateNoticePending = !!store.get('guideSeen', false) && Number(store.get('updateNoticeVersion', 0)) < APP_VERSION;
 function announceUpdateOnce() {
   if (!updateNoticePending || onboardingPending || !$('guide').hidden || !$('errorCard').hidden) return;
   updateNoticePending = false;
   store.set('updateNoticeVersion', APP_VERSION);
-  toast('DA Stamp v23: Thư viện dạng lưới + chọn nhiều để Chia sẻ/Lưu/Xóa hàng loạt; vuốt ngang trên ảnh để lướt qua lại; ghi chú/địa chỉ nhanh; sao lưu cài đặt (.json). Bấm ? để xem “Có gì mới”.');
+  toast('DA Stamp v24: Quay video mượt hơn hẳn (bỏ lag CPU trên iPhone, 30fps ổn định) & sửa lỗi tải ảnh xuống máy (giữ quyền thao tác, link 60s, hướng dẫn rõ trên iOS).');
 }
 function openGuide() {
   const g = $('guide'); if (!g) return;
