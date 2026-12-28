@@ -1872,13 +1872,20 @@ function showShot(i) {
   el.src = resultUrl;
   $('preview').replaceChildren(el);
   const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
-  $('shareBtn').hidden = false;
+  const viaShare = saveViaShare(file);
+  $('shareBtn').hidden = viaShare;
+  $('downloadBtn').textContent = saveLabel(file);
   let info = 'Bấm "Lưu vào máy" để tải file trực tiếp về mục Tải xuống/Tệp.';
   if (canShare) info += ` Bấm "Chia sẻ" để mở bảng chia sẻ${isVideo ? ' (trên iPhone chọn "Lưu video" để đưa vào Thư viện Ảnh)' : ' (trên iPhone chọn "Lưu hình ảnh" để đưa vào Thư viện Ảnh)'}.`;
   else info += ' Máy này không hỗ trợ chia sẻ file, hãy dùng "Lưu vào máy".';
   if (file.type.includes('webm')) info += ' Video WebM không lưu được vào Ảnh; hãy lưu vào Tệp.';
   info += isVideo ? ' Video giữ nguyên bản ghi, không nén lại.' : ` Chất lượng khi lưu: ${saveQualityLabel()}.`;
   if (shots.length > 1) info += ' Thư viện còn mục khác: vuốt ngang qua lại trên ảnh để lướt nhanh.';
+  if (viaShare) {
+    info = file.type.includes('webm') ? 'Bấm "Lưu video" rồi chọn "Lưu vào Tệp" (WebM không vào được app Ảnh).'
+      : `Bấm "${saveLabel(file)}" rồi chọn "${isVideo ? 'Lưu video' : 'Lưu hình ảnh'}" để đưa vào app Ảnh.`;
+    if (shots.length > 1) info += ' Vuốt ngang trên ảnh để xem mục khác.';
+  }
   $('resultInfo').textContent = info;
   refreshStorageInfo();
   $('shotPos').textContent = `${current + 1}/${shots.length}`;
@@ -2068,9 +2075,13 @@ function scheduleResultPrep() {
     if (resultFile === f && (opts.saveQuality || 'best') === mode && !$('result').hidden) startResultPrep();
   }, 80);
 }
+function saveViaShare(file) {
+  return isIOSDevice() && !!(navigator.share && navigator.canShare && file && navigator.canShare({ files: [file] }));
+}
+const saveLabel = file => !saveViaShare(file) ? 'Lưu vào máy' : file.type.startsWith('video') ? 'Lưu video' : 'Lưu ảnh';
 function resetResultButtons() {
   const d = $('downloadBtn'), s = $('shareBtn');
-  if (d) { d.textContent = 'Lưu vào máy'; d.disabled = false; d.removeAttribute('aria-busy'); delete d.dataset.idleLabel; }
+  if (d) { d.textContent = saveLabel(resultFile); d.disabled = false; d.removeAttribute('aria-busy'); delete d.dataset.idleLabel; }
   if (s) { s.textContent = 'Chia sẻ'; s.disabled = false; s.removeAttribute('aria-busy'); delete s.dataset.idleLabel; }
 }
 function setBtnBusy(btn, busyText) {
@@ -2088,7 +2099,8 @@ function callShare(files, afterWait) {
   if (!navigator.share || !navigator.canShare || !navigator.canShare({ files })) {
     toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return;
   }
-  const retryMsg = 'File đã sẵn sàng — bấm "Chia sẻ" lần nữa để mở bảng chia sẻ.';
+  const again = files.length === 1 && saveViaShare(files[0]) ? saveLabel(files[0]) : 'Chia sẻ';
+  const retryMsg = `File đã sẵn sàng — bấm "${again}" lần nữa.`;
   const failMsg = 'Không chia sẻ được, hãy bấm "Lưu vào máy".';
   const onErr = err => {
     if (err && err.name === 'AbortError') return;
@@ -2096,7 +2108,7 @@ function callShare(files, afterWait) {
     toast(failMsg);
   };
   try {
-    const p = navigator.share({ files, title: files.length === 1 ? files[0].name : `DA Stamp · ${files.length} mục` });
+    const p = navigator.share(isIOSDevice() ? { files } : { files, title: files.length === 1 ? files[0].name : `DA Stamp · ${files.length} mục` });
     if (p && p.catch) p.catch(onErr);
   } catch (err) { onErr(err); }
 }
@@ -2115,9 +2127,9 @@ $('discardBtn').onclick = () => {
   $('result').hidden = true; releasePreview(); resetResultButtons(); resetResultPrep();
   refreshStorageInfo();
 };
-$('shareBtn').onclick = () => {
+function shareResult(btn) {
   if (!resultFile) return;
-  const f0 = resultFile, mode = opts.saveQuality || 'best', btn = $('shareBtn');
+  const f0 = resultFile, mode = opts.saveQuality || 'best';
   if (!navigator.share || !navigator.canShare) { toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return; }
   if (directFileForSave(f0, mode)) {
     if (!navigator.canShare({ files: [f0] })) { toast('Máy này không hỗ trợ Chia sẻ file, hãy bấm "Lưu vào máy".'); return; }
@@ -2135,9 +2147,11 @@ $('shareBtn').onclick = () => {
   }).catch(() => {
     if (resultFile === f0) { setBtnBusy(btn, null); toast('Không tạo được file lưu, hãy thử lại.'); }
   });
-};
+}
+$('shareBtn').onclick = () => shareResult($('shareBtn'));
 $('downloadBtn').onclick = () => {
   if (!resultFile) return;
+  if (saveViaShare(resultFile)) return shareResult($('downloadBtn'));
   const f0 = resultFile, mode = opts.saveQuality || 'best', btn = $('downloadBtn');
   if (directFileForSave(f0, mode)) {
     saveDoneToast(triggerDownload(f0), f0.size);
